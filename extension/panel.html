@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>TruthLabs</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script type="module" src="panel.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>TruthLabs</h1>
+      <div id="account" hidden>
+        <span id="account-email"></span>
+        <button id="sign-out" type="button" class="quiet">Sign out</button>
+      </div>
+    </header>
+
+    <main id="signed-out" hidden>
+      <h2 id="auth-title">Sign in</h2>
+      <form id="auth-form">
+        <label>Email <input name="email" type="email" autocomplete="username" required /></label>
+        <label>
+          Password
+          <input name="password" type="password" required maxlength="128" />
+          <span id="password-hint" class="hint" hidden>At least 10 characters</span>
+        </label>
+        <p id="auth-error" class="error" role="alert"></p>
+        <button id="auth-submit" class="primary">Sign in</button>
+      </form>
+      <p><button id="auth-switch" type="button" class="quiet">Create an account</button></p>
+    </main>
+
+    <main id="signed-in" hidden>
+      <form id="check-form">
+        <fieldset id="kind">
+          <legend class="visually-hidden">What to check</legend>
+          <label><input type="radio" name="kind" value="text" checked /> <span>Text</span></label>
+          <label><input type="radio" name="kind" value="audio" /> <span>Recording</span></label>
+        </fieldset>
+
+        <div id="text-input">
+          <label class="visually-hidden" for="text">Text to fact-check</label>
+          <textarea id="text" rows="6" placeholder="Paste text here"></textarea>
+          <p class="hint">Or select text on any page, right-click it and choose Fact-check.</p>
+        </div>
+        <div id="audio-input" hidden>
+          <label id="drop">
+            <input id="file" type="file" accept="audio/*,video/webm,video/mp4" />
+            <span id="file-name">Choose a recording or drop one here</span>
+          </label>
+          <p class="hint">It is transcribed first, then the transcript is checked.</p>
+        </div>
+
+        <p id="check-error" class="error" role="alert"></p>
+        <div id="submit-row">
+          <button id="check-submit" class="primary">Fact-check</button>
+          <span id="usage" class="hint"></span>
+        </div>
+      </form>
+
+      <section id="result" hidden aria-labelledby="result-title">
+        <div id="strip" aria-hidden="true"></div>
+        <h2 id="result-title" role="status"></h2>
+        <p id="result-note" class="hint"></p>
+        <div id="checked-text" hidden></div>
+        <ol id="claims"></ol>
+        <p id="caveat" class="hint" hidden>
+          AI wrote these verdicts from the sources listed. Open the sources before you rely on one.
+        </p>
+      </section>
+
+      <details id="recent" hidden>
+        <summary>Recent checks</summary>
+        <ul id="recent-list"></ul>
+      </details>
+    </main>
+  </body>
+</html>

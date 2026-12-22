@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "TruthLabs",
+  "version": "0.1.0",
+  "description": "Fact-check text and recordings, with sources you can open.",
+  "minimum_chrome_version": "116",
+  "permissions": ["contextMenus", "sidePanel", "storage"],
+  "host_permissions": ["http://localhost:8000/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Open TruthLabs" },
+  "side_panel": { "default_path": "panel.html" },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}
