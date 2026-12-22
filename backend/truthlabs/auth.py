@@ -22,6 +22,10 @@ _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash(secrets.token_hex(16))
 
 
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -50,6 +54,10 @@ async def _start_session(request: Request, user: User) -> SessionOut:
 @router.post("/signup", status_code=201)
 async def sign_up(body: SignUp, request: Request) -> SessionOut:
     state = request.app.state
+    if not state.settings.allow_signups:
+        raise HTTPException(
+            403, "This server is not open to new accounts. Ask the person who runs it."
+        )
     await state.limiter.consume(
         Limit("signup", state.settings.signups_per_day, 86400),
         _client_ip(request),
@@ -57,7 +65,7 @@ async def sign_up(body: SignUp, request: Request) -> SessionOut:
     )
     user = User(
         email=body.email.lower(),
-        password_hash=await asyncio.to_thread(_hasher.hash, body.password),
+        password_hash=await asyncio.to_thread(hash_password, body.password),
     )
     try:
         async with state.sessions.begin() as db:

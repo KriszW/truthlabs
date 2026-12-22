@@ -1,89 +1,457 @@
-# TruthLabs
+<p align="center">
+  <img src="docs/banner.png" alt="TruthLabs: fact-check text and recordings, with sources you can open" width="100%">
+</p>
 
-Fact-checks text and recordings, and shows the sources behind every verdict.
+<p align="center">
+  <a href="https://github.com/KriszW/truthlabs/actions/workflows/ci.yml"><img src="https://github.com/KriszW/truthlabs/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-1f49b6" alt="Python 3.11 or newer">
+  <img src="https://img.shields.io/badge/Docker-ready-1f49b6" alt="Docker ready">
+  <img src="https://img.shields.io/badge/Chrome-116%2B-7a2b99" alt="Chrome 116 or newer">
+</p>
 
-- `backend/`: a FastAPI server that transcribes, fact-checks, and handles accounts and limits
-- `extension/`: a Chrome extension (side panel) that uses it
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp;|&nbsp;
+  <a href="#put-it-online">Put it online</a> &nbsp;|&nbsp;
+  <a href="#settings">Settings</a> &nbsp;|&nbsp;
+  <a href="#api">API</a> &nbsp;|&nbsp;
+  <a href="#look-after-your-server">Maintenance</a> &nbsp;|&nbsp;
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
 
-## Run it
+TruthLabs finds the claims in a text or a recording, looks each one up on the web, and tells you
+what holds up. Every verdict comes with the pages and passages behind it. You run the server
+yourself, with your own API key, and use it from a Chrome side panel or over HTTP.
 
-You need [uv](https://docs.astral.sh/uv/) and an [Anthropic API key](https://platform.claude.com/).
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
+        <img src="docs/panel-light.png" alt="The side panel. A checked text is marked blue, red, purple and grey, one colour per verdict.">
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/claims-dark.png">
+        <img src="docs/claims-light.png" alt="Three claims with their verdicts, explanations and numbered sources.">
+      </picture>
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>The Chrome extension. These screenshots show sample data, not real sources.</sub></p>
+
+## What you get
+
+| Feature | Details |
+|---|---|
+| **Text and audio** | Paste text, select it on any page, or upload a recording of up to 15 minutes. |
+| **Sources you can open** | Links and quotes come from the search tool itself. The AI cannot make one up. |
+| **Honest verdicts** | Supported, refuted, mixed or unverified. Without a source behind it, a verdict becomes "unverified". |
+| **Private recordings** | Speech recognition runs on your server. Audio never leaves it and is not saved. |
+| **Accounts and limits** | Everyone signs in, and each person has an hourly allowance. |
+| **Small to run** | One container and one SQLite file. HTTPS takes two extra lines. |
+
+## How it works
+
+```mermaid
+flowchart LR
+    T[Text, or a recording<br>transcribed by Whisper] --> C[Find<br>the claims]
+    C --> R[Search the web<br>for each one]
+    R --> J[Judge it from the<br>passages found]
+    J --> V[Verdict<br>with sources]
+```
+
+1. **Transcribe.** Whisper, a speech recognition neural network, turns a recording into text.
+2. **Find claims.** Claude picks out what evidence could confirm or refute. Opinions, jokes and
+   predictions are left alone.
+3. **Research.** For each claim, Claude searches for evidence on both sides. The API attaches the
+   address and passage of each search result it relies on.
+4. **Judge.** A separate request decides from those citations alone. It refers to sources by number,
+   so it has no way to add a link of its own.
+
+> [!IMPORTANT]
+> Verdicts can be wrong. A source may be unreliable, or misread. Open the sources before you rely on
+> one.
+
+## Quick start
+
+You need [Docker](https://docs.docker.com/get-docker/) with Compose, 2 GB of free memory, and an
+[Anthropic API key](https://platform.claude.com/).
+
+**1. Get the code**
 
 ```bash
-cd backend
-cp .env.example .env    # then put your API key in .env
+git clone https://github.com/KriszW/truthlabs.git
+cd truthlabs/backend
+cp .env.example .env
+```
+
+**2. Put your key in `.env`**
+
+```ini
+ANTHROPIC_API_KEY=your-key
+```
+
+**3. Start the server**
+
+```bash
+docker compose up -d --build
+```
+
+Open <http://localhost:8000/health>. You should see `{"service":"truthlabs","status":"ok"}`.
+
+**4. Add the extension**
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Choose **Load unpacked** and pick the `extension` folder.
+3. Click the TruthLabs icon and create an account.
+
+To check something on a page, select it, right-click and choose **Fact-check**.
+
+> [!NOTE]
+> The first recording takes longer, because the speech model (about 500 MB) is downloaded once.
+
+<details>
+<summary><b>Run it without Docker</b></summary>
+
+<br>
+
+Install [uv](https://docs.astral.sh/uv/), then run this in the `backend` folder:
+
+```bash
 uv run uvicorn truthlabs.main:app --env-file .env
 ```
 
-The API documentation is at <http://localhost:8000/docs>. The first recording takes longer, because
-the speech model (about 500 MB) is downloaded from Hugging Face.
+The database is created in the folder you start it from.
 
-Then load the extension: open `chrome://extensions`, turn on **Developer mode**, choose **Load
-unpacked** and pick the `extension` folder. Click the TruthLabs icon to open the panel, or select
-text on a page, right-click it and choose **Fact-check**.
+</details>
+
+## Put it online
+
+The server only accepts connections from its own machine until you do this.
+
+**1. Point a domain at your server,** and open ports 80 and 443.
+
+**2. Add two lines to `.env`:**
+
+```ini
+DOMAIN=truthlabs.example.com
+COMPOSE_PROFILES=https
+```
+
+**3. Start it again:**
+
+```bash
+docker compose up -d
+```
+
+[Caddy](https://caddyserver.com/) now serves `https://truthlabs.example.com`. It gets the certificate
+and renews it for you.
+
+**4. Connect the extension.** On its sign-in screen, open **Server**, enter your address and choose
+**Use this server**. Chrome asks for permission to connect to it.
+
+**5. Close sign-ups** once everyone has an account. Otherwise anyone who finds your server can spend
+your API credit:
+
+```ini
+TRUTHLABS_ALLOW_SIGNUPS=false
+```
+
+Run `docker compose up -d` again to apply it. You can still [add people yourself](#look-after-your-server).
+
+<details>
+<summary><b>Use your own reverse proxy</b></summary>
+
+<br>
+
+Leave out `COMPOSE_PROFILES`, and forward your domain to `127.0.0.1:8000`. The proxy must:
+
+- **pass on `X-Forwarded-For`.** The sign-in and sign-up limits are per IP address. Without it, all
+  visitors share one limit.
+- **allow uploads of 26 MB.** In nginx that is `client_max_body_size 26m;`.
+
+</details>
+
+### What it costs
+
+You pay Anthropic for what your server uses. By default, one check covers up to 8 claims with up to 4
+searches each. Searches cost $10 per 1,000, so at most $0.32 a check, and
+[Claude usage](https://platform.claude.com/docs/en/about-claude/pricing) comes on top. Lower
+`TRUTHLABS_MAX_CLAIMS` or `TRUTHLABS_MAX_SEARCHES_PER_CLAIM` to spend less. A monthly spending limit
+in the Claude Console protects you from surprises.
+
+### What leaves your server
+
+| Data | Where it goes |
+|---|---|
+| Recordings | Nowhere. They are transcribed on your server and then deleted. |
+| Texts and transcripts | To Anthropic for checking, and into your database. The default model, Claude Opus 5.6, requires 30-day data retention at Anthropic. |
+| Search queries about the claims | To Anthropic's web search |
+| Passwords and sign-in tokens | Only into your database, as hashes |
+
+## Settings
+
+Set these in `.env`, then run `docker compose up -d`. Everything except the API key is optional.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | | Your key for the Claude API |
+| **Access** | | |
+| `TRUTHLABS_ALLOW_SIGNUPS` | `true` | Whether anyone can create an account |
+| `TRUTHLABS_SESSION_DAYS` | `30` | Days until people have to sign in again |
+| `TRUTHLABS_SIGNINS_PER_15_MINUTES` | `10` | Sign-in attempts per IP address |
+| `TRUTHLABS_SIGNUPS_PER_DAY` | `5` | New accounts per IP address |
+| **Allowance per user** | | |
+| `TRUTHLABS_TEXT_CHECKS_PER_HOUR` | `20` | Text checks |
+| `TRUTHLABS_AUDIO_CHECKS_PER_HOUR` | `5` | Recordings |
+| **Fact-checking** | | |
+| `TRUTHLABS_MODEL` | `claude-opus-5-6` | Claude model that finds, researches and judges claims |
+| `TRUTHLABS_MODEL_FALLBACKS` | `true` | Retry a declined request on another Claude model. Set to `false` for Claude Haiku. |
+| `TRUTHLABS_MAX_CLAIMS` | `8` | Claims per check. The rest are counted and reported. |
+| `TRUTHLABS_MAX_SEARCHES_PER_CLAIM` | `4` | Web searches per claim |
+| `TRUTHLABS_MAX_PARALLEL_CLAIMS` | `6` | Claims checked at the same time, over all users |
+| `TRUTHLABS_MAX_TEXT_CHARS` | `20000` | Longest text |
+| **Speech recognition** | | |
+| `TRUTHLABS_WHISPER_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` or `turbo`. Bigger is more accurate, slower and needs more memory. |
+| `TRUTHLABS_WHISPER_COMPUTE_TYPE` | `int8` in Docker, else `default` | Number format. `int8` is fastest on a CPU. |
+| `TRUTHLABS_WHISPER_DEVICE` | `auto` | `cpu`, `cuda` or `auto`. The Docker image has no GPU support. |
+| `TRUTHLABS_MAX_AUDIO_SECONDS` | `900` | Longest recording |
+| `TRUTHLABS_MAX_AUDIO_BYTES` | `26214400` | Largest upload (25 MB) |
+| **Server** | | |
+| `DOMAIN` | | Domain to serve over HTTPS (Docker only) |
+| `COMPOSE_PROFILES` | | Set to `https` to turn HTTPS on (Docker only) |
+| `PORT` | `8000` | Port on your machine (Docker only) |
+| `TRUTHLABS_DATABASE_URL` | `/data/truthlabs.db` in Docker | SQLite database, as `sqlite+aiosqlite:///path` |
 
 ## API
 
+Interactive documentation is at `/docs` on your server.
+
 | Request | Purpose |
 |---|---|
-| `POST /v1/auth/signup`, `/signin`, `/signout` | Accounts. The first two return a `token`. |
-| `GET /v1/me` | The signed-in user and their remaining allowance |
-| `POST /v1/checks/text` | Check a text: `{"text": "..."}` |
-| `POST /v1/checks/audio` | Check a recording: multipart form, field `file` |
+| `POST /v1/auth/signup` | Create an account. Returns a `token`. |
+| `POST /v1/auth/signin` | Sign in. Returns a `token`. |
+| `POST /v1/auth/signout` | End this session |
+| `GET /v1/me` | Your email and what is left of your allowance |
+| `POST /v1/checks/text` | Check a text |
+| `POST /v1/checks/audio` | Check a recording |
 | `GET /v1/checks/{id}` | Progress and result of a check |
-| `GET /v1/checks` | The 20 most recent checks |
+| `GET /v1/checks` | Your 20 most recent checks |
+| `GET /health` | Whether the server is up. Needs no sign-in. |
 
-Send the token as `Authorization: Bearer <token>`. A check takes from seconds to a few minutes, so
-the two `POST` endpoints answer at once with an `id`. Poll `GET /v1/checks/{id}` until `status` is
-`done` or `failed`.
+**Sign in**
 
-## How a check works
+```bash
+curl http://localhost:8000/v1/auth/signin \
+  -H "Content-Type: application/json" \
+  -d '{"email": "ada@example.com", "password": "your password"}'
+```
 
-1. A recording is transcribed on the server by Whisper, a speech recognition neural network.
-2. Claude picks out the claims that evidence could confirm or refute.
-3. For each claim, Claude searches the web. The API attaches the URL and quoted passage of each
-   search result it relies on.
-4. A separate request judges the claim from those citations only: supported, refuted, mixed or
-   unverified. It refers to sources by number, so it cannot make up a link. If no source backs the
-   verdict, the server changes it to unverified.
+**Check a text,** with the token from the first reply:
 
-Verdicts can still be wrong: a source may be unreliable, or misread.
+```bash
+curl http://localhost:8000/v1/checks/text \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "The Great Wall of China is visible from the Moon."}'
+```
 
-## Limits
+**Or a recording.** MP3, M4A, WAV, OGG, FLAC and WebM all work:
 
-Each user gets 20 text checks and 5 recordings an hour. Counting happens in the database in one
-atomic step, so parallel requests cannot get around it. Checks that fail because of the server or
-the AI service are given back. Sign-ins and sign-ups are limited by IP address. All limits are in
-`backend/truthlabs/config.py`.
+```bash
+curl http://localhost:8000/v1/checks/audio \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@interview.mp3"
+```
 
-## Before you put it online
+**Get the result.** A check can take a few minutes, so both requests answer at once with an `id`. Ask
+for it every second or two until `status` is `done` or `failed`:
 
-- Serve it over HTTPS. Set the address in `extension/config.js` and in `host_permissions` in
-  `extension/manifest.json`.
-- Behind a proxy, start uvicorn with `--proxy-headers` and `--forwarded-allow-ips`. Otherwise all
-  users share one IP address, and one sign-in limit.
-- Email addresses are not verified and there is no password reset. Until there is, someone can open
-  several accounts to get a larger allowance (5 a day per IP address).
-- Run a single server process. Checks run inside it, and starting a second one marks the first
-  one's running checks as failed.
-- Submitted text goes to Anthropic. Claude Opus 5.6 requires 30-day data retention; to use another
-  model, set `TRUTHLABS_MODEL`. Recordings stay on the server and are not saved, but texts and
-  transcripts are stored in the database.
+```bash
+curl http://localhost:8000/v1/checks/$ID -H "Authorization: Bearer $TOKEN"
+```
+
+<details>
+<summary><b>Example result</b> (sample data)</summary>
+
+<br>
+
+```json
+{
+  "id": "d0572221a6804a378c78aae8991393d3",
+  "kind": "text",
+  "status": "done",
+  "filename": null,
+  "text": "The Great Wall of China is visible from the Moon.",
+  "claims": [
+    {
+      "text": "The Great Wall of China is visible from the Moon.",
+      "quote": "The Great Wall of China is visible from the Moon.",
+      "status": "done",
+      "verdict": "refuted",
+      "explanation": "The wall is far too narrow to make out from the Moon [1].",
+      "sources": [
+        {
+          "id": 1,
+          "url": "https://space.example/great-wall",
+          "title": "Seeing the wall",
+          "quotes": ["It cannot be seen from the Moon without aid."],
+          "stance": "contradicts"
+        }
+      ]
+    }
+  ],
+  "omitted_claims": 0,
+  "error": null,
+  "created_at": "2026-12-22T22:19:04Z",
+  "completed_at": "2026-12-22T22:19:51Z"
+}
+```
+
+- `status` goes through `queued`, `transcribing` (recordings only), `finding_claims` and `verifying`.
+  Claims fill in one by one while it is `verifying`.
+- `quote` is the passage of your text that makes the claim, or `null` if it could not be matched.
+- `[1]` in an explanation refers to the source with that `id`.
+
+</details>
+
+<details>
+<summary><b>Errors</b></summary>
+
+<br>
+
+Errors have a `detail` that says what went wrong.
+
+| Code | Meaning |
+|---|---|
+| `401` | Not signed in, or a wrong email or password |
+| `403` | This server is closed to new accounts |
+| `404` | No such check, or it belongs to someone else |
+| `409` | That email already has an account |
+| `413` | The text or file is too large |
+| `422` | The input is not valid, or the file is not readable audio |
+| `429` | Limit reached. `Retry-After` says how many seconds to wait. |
+
+A check that fails because of the server or the AI service does not count towards the allowance.
+
+</details>
+
+## Look after your server
+
+Run these in the `backend` folder.
+
+**Add someone, or reset a password.** It asks for the new password, and signs that person out
+everywhere:
+
+```bash
+docker compose exec api python -m truthlabs.users ada@example.com
+```
+
+**Update to the latest version.** Checks that are running at that moment fail and can be run again:
+
+```bash
+git pull && docker compose up -d --build
+```
+
+**Read the logs:**
+
+```bash
+docker compose logs -f api
+```
+
+**Back up** accounts and checks to `truthlabs-backup.db`. The server can stay on:
+
+```bash
+docker compose exec -T api sh -c "python -m sqlite3 /data/truthlabs.db \"VACUUM INTO '/tmp/backup.db'\" && cat /tmp/backup.db && rm /tmp/backup.db" > truthlabs-backup.db
+```
+
+<details>
+<summary><b>Restore a backup</b></summary>
+
+<br>
+
+This replaces everything in the current database.
+
+```bash
+docker compose stop api
+```
+
+```bash
+docker compose run --rm -T api sh -c "rm -f /data/truthlabs.db* && cat > /data/truthlabs.db" < truthlabs-backup.db
+```
+
+```bash
+docker compose start api
+```
+
+On Windows, run the backup and restore commands in WSL or Git Bash. PowerShell damages the file.
+
+</details>
+
+<details>
+<summary><b>Remove it</b></summary>
+
+<br>
+
+This stops the server and keeps your data:
+
+```bash
+docker compose --profile https down
+```
+
+Add `--volumes` to delete the database, the speech model and the certificates as well. That cannot be
+undone.
+
+</details>
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| **Can't reach TruthLabs** | See if it is running with `docker compose ps`, and check the address under **Server** on the sign-in screen. |
+| **Fact-checking is not set up correctly on the server** | The API key is missing or wrong. Fix `ANTHROPIC_API_KEY` in `.env`, then run `docker compose up -d`. |
+| **Speech recognition is not set up correctly on the server** | The speech model could not be loaded. The server needs to reach `huggingface.co` and its download servers once. The logs have the details. |
+| **The container restarts during a recording** | It probably ran out of memory. Try `TRUTHLABS_WHISPER_MODEL=base`. |
+| **No certificate** | The domain must point at this server, with ports 80 and 443 open. See `docker compose logs https`. |
+| **Port is already in use** | Set `PORT` to another number, and use that address in the extension. |
+
+## Know before you rely on it
+
+- Email addresses are not verified, and people cannot reset their own password. With sign-ups open,
+  someone can create several accounts to get a larger allowance.
+- Run one copy of the server. Checks run inside it, and a second copy sharing the same database would
+  mark the first one's running checks as failed.
 
 ## Develop
 
+```
+backend/truthlabs/    FastAPI server
+  factcheck.py        finds, researches and judges claims
+  transcribe.py       speech recognition
+  checks.py           check endpoints and background work
+  auth.py             accounts and sessions
+  ratelimit.py        limits
+extension/            Chrome extension, plain JavaScript with no build step
+```
+
+Run the tests and the linter in the `backend` folder:
+
 ```bash
-cd backend
 uv run pytest
+```
+
+```bash
 uv run ruff check .
 ```
 
 The tests never call the real Claude API. To see real verdicts on statements with known answers,
-which uses your API key and costs money:
+which uses your key and costs money:
 
 ```bash
 uv run --env-file .env python scripts/live_check.py
 ```
 
-`backend/tests/fake_claude.py` is a stand-in for the Claude API. The file explains how to run the
-whole app against it without an API key.
+`backend/tests/fake_claude.py` stands in for the Claude API. The file explains how to run the whole
+app against it without a key.

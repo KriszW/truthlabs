@@ -2,6 +2,8 @@ import pytest
 from sqlalchemy import select, update
 
 from truthlabs.db import AuthSession, User
+from truthlabs.schemas import SignUp
+from truthlabs.users import set_password
 
 from .conftest import PASSWORD, sign_up
 
@@ -86,3 +88,22 @@ async def test_everything_else_needs_sign_in(api, method, path):
             method, path, headers=headers, **(body if method == "POST" else {})
         )
         assert response.status_code == 401
+
+
+async def test_closed_server_refuses_sign_ups_but_the_owner_can_add_people(api, auth, settings):
+    settings.allow_signups = False
+    body = {"email": "bob@example.com", "password": PASSWORD}
+    assert (await api.post("/v1/auth/signup", json=body)).status_code == 403
+    assert (await api.post("/v1/auth/signin", json=body)).status_code == 401
+
+    assert await set_password(settings, SignUp(**body)) is True
+    assert (await api.post("/v1/auth/signin", json=body)).status_code == 200
+
+
+async def test_new_password_replaces_the_old_one_and_ends_sessions(api, auth, settings):
+    new = {"email": "ada@example.com", "password": "a brand new password"}
+    assert await set_password(settings, SignUp(**new)) is False
+    assert (await api.get("/v1/me", headers=auth)).status_code == 401
+    old = {**new, "password": PASSWORD}
+    assert (await api.post("/v1/auth/signin", json=old)).status_code == 401
+    assert (await api.post("/v1/auth/signin", json=new)).status_code == 200

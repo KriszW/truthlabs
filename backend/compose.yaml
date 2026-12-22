@@ -1,0 +1,35 @@
+name: truthlabs
+
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      # Believe the client address that a proxy on a private network passes on. The sign-in and
+      # sign-up limits depend on it.
+      FORWARDED_ALLOW_IPS: 127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    volumes:
+      - data:/data
+    ports:
+      # Only this machine can connect. Other devices come in through the https service below.
+      - "127.0.0.1:${PORT:-8000}:8000"
+    restart: unless-stopped
+
+  # Gets a certificate for DOMAIN and renews it. Starts when COMPOSE_PROFILES=https is in .env.
+  https:
+    image: caddy:2
+    profiles: [https]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to api:8000
+    volumes:
+      - certificates:/data
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  data:
+  certificates:

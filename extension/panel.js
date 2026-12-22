@@ -1,4 +1,4 @@
-import { ApiError, request } from "./api.js";
+import { ApiError, changeServer, loadServer, request } from "./api.js";
 import { VERDICTS, el, renderClaim, renderMarkedText } from "./render.js";
 
 const POLL_MS = 1500;
@@ -85,6 +85,26 @@ $("sign-out").addEventListener("click", async () => {
   await endSession();
   // The panel is signed out either way; this also ends the session on the server.
   request("POST", "/v1/auth/signout", { token }).catch(() => {});
+});
+
+function showServer(server) {
+  $("server-name").textContent = new URL(server).host;
+  $("server-form").elements.address.value = server;
+}
+
+$("server-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("server-error").textContent = "";
+  $("server-submit").disabled = true;
+  try {
+    showServer(await changeServer(event.target.elements.address.value));
+    $("server").open = false;
+    $("auth-error").textContent = "";
+  } catch (error) {
+    $("server-error").textContent = error.message;
+  } finally {
+    $("server-submit").disabled = false;
+  }
 });
 
 /* Starting a check */
@@ -335,6 +355,7 @@ async function showSignedIn() {
   if (checkId) openById(checkId);
 }
 
+showServer(await loadServer());
 ({ session = null } = await chrome.storage.local.get("session"));
 setCreatingAccount(false);
 if (session) await showSignedIn();

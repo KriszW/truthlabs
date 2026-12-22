@@ -98,7 +98,8 @@ def create_app(
 
     @app.get("/health", tags=["health"])
     async def health() -> dict[str, str]:
-        return {"status": "ok"}
+        # The extension reads `service` to tell this server from any other.
+        return {"service": "truthlabs", "status": "ok"}
 
     return app
 

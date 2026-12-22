@@ -168,14 +168,27 @@ textarea {
   display: grid;
   gap: 18px;
 }
-#auth-form label {
+#auth-form label,
+#server-form label {
   display: grid;
   gap: 4px;
   font-weight: 600;
 }
 #auth-form input,
-#auth-form .hint {
+#auth-form .hint,
+#server-form input {
   font-weight: 400;
+}
+
+#server {
+  font-size: 14px;
+}
+#server summary {
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+#server-form {
+  margin-top: 14px;
 }
 
 #kind {

@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Limits per user
     text_checks_per_hour: int = Field(20, ge=1)
     audio_checks_per_hour: int = Field(5, ge=1)
+    # Turn off once everyone has an account, so that strangers cannot spend your API credit.
+    # `python -m truthlabs.users` can still add people.
+    allow_signups: bool = True
     # Limits per IP address
     signins_per_15_minutes: int = Field(10, ge=1)
     signups_per_day: int = Field(5, ge=1)

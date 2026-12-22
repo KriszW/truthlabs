@@ -29,6 +29,17 @@
         <button id="auth-submit" class="primary">Sign in</button>
       </form>
       <p><button id="auth-switch" type="button" class="quiet">Create an account</button></p>
+      <details id="server">
+        <summary>Server: <span id="server-name"></span></summary>
+        <form id="server-form">
+          <label>
+            Server address
+            <input name="address" required spellcheck="false" autocapitalize="off" />
+          </label>
+          <p id="server-error" class="error" role="alert"></p>
+          <button id="server-submit" class="primary">Use this server</button>
+        </form>
+      </details>
     </main>
 
     <main id="signed-in" hidden>
