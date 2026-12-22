@@ -434,6 +434,7 @@ backend/truthlabs/    FastAPI server
   auth.py             accounts and sessions
   ratelimit.py        limits
 extension/            Chrome extension, plain JavaScript with no build step
+scripts/              publishing the extension
 ```
 
 Run the tests and the linter in the `backend` folder:
@@ -455,3 +456,5 @@ uv run --env-file .env python scripts/live_check.py
 
 `backend/tests/fake_claude.py` stands in for the Claude API. The file explains how to run the whole
 app against it without a key.
+
+To release the extension on the Chrome Web Store, follow [docs/publishing.md](docs/publishing.md).

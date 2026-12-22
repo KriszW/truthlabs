@@ -49,3 +49,22 @@ jobs:
       - run: curl --fail --retry 5 --retry-all-errors --insecure https://localhost/health
       - if: failure()
         run: docker compose --profile https logs
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check the syntax
+        run: |
+          for file in extension/*.js; do
+            node --check --input-type=module < "$file"
+          done
+      # Chrome refuses to pack an extension with an invalid manifest or missing files.
+      - run: google-chrome --headless --no-sandbox --pack-extension="$PWD/extension"
+      # The download is a ZIP that the Chrome Web Store accepts as it is.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: truthlabs-extension
+          path: extension/
+          if-no-files-found: error
