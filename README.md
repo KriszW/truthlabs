@@ -78,5 +78,12 @@ uv run pytest
 uv run ruff check .
 ```
 
+The tests never call the real Claude API. To see real verdicts on statements with known answers,
+which uses your API key and costs money:
+
+```bash
+uv run --env-file .env python scripts/live_check.py
+```
+
 `backend/tests/fake_claude.py` is a stand-in for the Claude API. The file explains how to run the
 whole app against it without an API key.
