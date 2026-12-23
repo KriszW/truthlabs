@@ -54,7 +54,9 @@ jobs:
           "import json, time, urllib.request as r; time.sleep(15);
           print(json.load(r.urlopen('http://search:8080/search?q=test&format=json', timeout=40)).keys())"
       - if: failure()
-        run: docker compose --profile https --profile local logs
+        run: |
+          docker compose --profile https --profile local logs
+          sudo ss --listening --tcp --udp --numeric --processes # Who holds a port that was taken?
 
   extension:
     runs-on: ubuntu-latest

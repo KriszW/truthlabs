@@ -28,6 +28,11 @@ The publisher receives nothing from the extension unless you use a server the pu
 | Text you check | When you choose **Fact-check** | To your server |
 | Text you select on a page | Only when you right-click it and choose **Fact-check** | To your server. If you are signed out, it waits in Chrome until you sign in or close the browser. |
 | Recordings and their file names | When you choose **Fact-check** | To your server |
+| Sound of a tab | Only after you choose **Listen to a tab** and pick the tab in Chrome's window, until you stop, close the tab or close the panel | To your server, which sends back the text |
+
+While it listens, the panel says so and Chrome marks the tab. The extension uses only the sound, not the
+picture. The text of what was said stays in the open panel, and is gone when you close it or sign out. The
+last minute of it goes to your server as text you check only when you choose **Check the last minute**.
 
 The extension does not read the pages you visit or your browsing history.
 
@@ -45,12 +50,13 @@ Connections to a server use HTTPS, unless the server is on your own computer.
 | Password, only as a hash | To check your sign-in | Until your account is deleted |
 | Sign-in tokens, only as hashes | To keep you signed in | Until you sign out, or until they are cleared after expiring. They normally expire after 30 days. |
 | Checked texts, transcripts, file names, results and times | To show you your results and recent checks | Until you delete them, or your account |
-| Number of checks you made | To apply the hourly limit | Until someone starts a check in a later hour, or your account is deleted |
+| Number of checks you made and seconds you listened | To apply the hourly limit | Until someone checks or listens in a later hour, or your account is deleted |
 | IP address with a count of sign-ins and sign-ups | To stop password guessing and mass sign-ups | Until anyone signs in or signs up in a later period (15 minutes for sign-ins, a day for sign-ups) |
 | IP address, time and requested address, in the server's log | To find faults and abuse | Depends on how the server is set up |
 
-Recordings are transcribed on the server by software that runs there. They are not sent to anyone else,
-and they are deleted after transcription.
+Recordings and the sound of tabs are transcribed on the server by software that runs there. They are not
+sent to anyone else, and they are deleted after transcription. The server does not keep the text of what
+it heard in a tab, unless you check it.
 
 ## Who else receives data
 
@@ -68,7 +74,8 @@ and they are deleted after transcription.
 Data is otherwise shared only if the law requires it. When you open a source, you visit that website, and
 its own privacy policy applies.
 
-Do not check text or recordings that you are not allowed to share with these parties.
+Do not check text or recordings, or listen to tabs, that you are not allowed to share with these parties.
+That includes calls and meetings, where the other people may have to agree first.
 
 ## Limits on use
 

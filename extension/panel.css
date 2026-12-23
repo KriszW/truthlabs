@@ -227,7 +227,9 @@ textarea {
   color: var(--ink);
 }
 #text-input,
-#audio-input {
+#audio-input,
+#live-input,
+#live-start {
   display: grid;
   gap: 6px;
 }
@@ -251,6 +253,39 @@ textarea {
   width: 1px;
   height: 1px;
   opacity: 0;
+}
+#live-start {
+  justify-items: start;
+}
+#listening {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--refuted-wash);
+  font-weight: 600;
+}
+#listening .quiet {
+  color: inherit;
+}
+#transcript {
+  display: grid;
+  gap: 8px;
+  max-height: 240px;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--field);
+  list-style: none;
+}
+#transcript time {
+  margin-right: 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 #submit-row {
   display: flex;

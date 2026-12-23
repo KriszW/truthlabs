@@ -40,8 +40,8 @@ export async function changeServer(input) {
   return server;
 }
 
-/** Call the API. Pass `json` or `form` to send a body. */
-export async function request(method, path, { token, json, form } = {}) {
+/** Call the API. Pass `json`, or a form or raw bytes as `body`. */
+export async function request(method, path, { token, json, body: raw } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (json) headers["Content-Type"] = "application/json";
@@ -51,7 +51,7 @@ export async function request(method, path, { token, json, form } = {}) {
     response = await fetch(server + path, {
       method,
       headers,
-      body: json ? JSON.stringify(json) : form,
+      body: json ? JSON.stringify(json) : raw,
     });
   } catch {
     throw new ApiError(0, `Can’t reach TruthLabs at ${server}. Check that the server is running.`);

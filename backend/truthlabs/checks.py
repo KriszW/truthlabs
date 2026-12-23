@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 import time
 from collections.abc import Iterable
 from typing import Annotated
@@ -22,18 +23,23 @@ from .schemas import (
     MeOut,
     PasswordIn,
     TextCheckIn,
+    TranscriptOut,
     UsageOut,
 )
-from .transcribe import AudioError, Transcriber, decode_audio
+from .transcribe import SAMPLE_RATE, AudioError, Transcriber, decode_audio
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1", tags=["checks"])
+
+BYTES_PER_SECOND = SAMPLE_RATE * 2
+MAX_PIECE_SECONDS = 30
 
 
 def _limits(settings: Settings) -> dict[str, Limit]:
     return {
         "text": Limit("text", settings.text_checks_per_hour, 3600),
         "audio": Limit("audio", settings.audio_checks_per_hour, 3600),
+        "live": Limit("live", settings.live_minutes_per_hour * 60, 3600),
     }
 
 
@@ -52,6 +58,7 @@ class CheckRunner:
         self._checker = checker
         self._transcriber = transcriber
         self._tasks: dict[str, asyncio.Task] = {}
+        self._transcribing = asyncio.Lock()
 
     async def recover(self) -> None:
         """Mark checks that a previous process left unfinished."""
@@ -81,14 +88,22 @@ class CheckRunner:
         self._tasks[check.id] = task
         task.add_done_callback(lambda _: self._tasks.pop(check.id))
 
+    async def transcribe(self, samples: np.ndarray) -> str:
+        # Wait here rather than in a thread. A queue of recordings would otherwise use up the
+        # threads that everything else needs, such as signing in.
+        async with self._transcribing:
+            return await asyncio.to_thread(self._transcriber.transcribe, samples)
+
     async def _run(
         self, check_id: str, text: str | None, samples: np.ndarray | None, ticket: Ticket
     ) -> None:
         try:
             if samples is not None:
                 await self._save(check_id, status="transcribing")
-                text = await asyncio.to_thread(self._transcriber.transcribe, samples)
+                text = await self.transcribe(samples)
                 samples = None  # Free the audio; verifying can take minutes.
+                if not text:
+                    raise CheckError("No speech was found in that recording.")
             await self._save(check_id, status="finding_claims", text=text)
             claims, omitted = await self._checker.find_claims(text)
 
@@ -204,6 +219,35 @@ async def check_audio(
     )
     request.app.state.runner.start(check, ticket, samples)
     return CheckOut.model_validate(check)
+
+
+@router.post("/transcribe")
+async def transcribe(request: Request, user: CurrentUser) -> TranscriptOut:
+    """Turn a short piece of sound into text, for example from a video that is playing.
+
+    The body is raw sound: 16 kHz, mono, 16-bit little-endian samples. Nothing is stored.
+    """
+    data = await request.body()
+    if not data or len(data) % 2:
+        raise HTTPException(422, "Send raw 16-bit samples: 16 kHz, mono.")
+    if len(data) > MAX_PIECE_SECONDS * BYTES_PER_SECOND:
+        raise HTTPException(413, f"Send at most {MAX_PIECE_SECONDS} seconds at a time.")
+    state = request.app.state
+    minutes = state.settings.live_minutes_per_hour
+    ticket = await state.limiter.consume(
+        _limits(state.settings)["live"],
+        user.id,
+        f"You have used all of this hour's listening time ({minutes} min)."
+        if minutes
+        else "Listening is turned off on this server.",
+        amount=math.ceil(len(data) / BYTES_PER_SECOND),
+    )
+    try:
+        text = await state.runner.transcribe(np.frombuffer(data, dtype="<i2"))
+    except ServiceError as exc:
+        await state.limiter.refund(ticket)
+        raise HTTPException(503, str(exc)) from exc
+    return TranscriptOut(text=text)
 
 
 @router.get("/checks")

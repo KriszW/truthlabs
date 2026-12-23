@@ -47,10 +47,11 @@ yourself, with Claude or a model on your own hardware, and use it from a Chrome 
 | Feature | Details |
 |---|---|
 | **Text and audio** | Paste text, select it on any page, or upload a recording of up to 15 minutes. |
+| **Videos while they play** | Listen to a tab, read along, and check the last minute with one click. |
 | **Sources you can open** | Links and quotes come from the search tool itself. The AI cannot make one up. |
 | **Honest verdicts** | Supported, refuted, mixed or unverified. Without a source behind it, a verdict becomes "unverified". |
 | **Claude or your own model** | Use Claude with an API key, or a local model through Ollama and similar servers. |
-| **Private recordings** | Speech recognition runs on your server. Audio never leaves it and is not saved. |
+| **Private sound** | Speech recognition runs on your server. Sound never leaves it and is not saved. |
 | **Accounts and limits** | Everyone signs in, and each person has an hourly allowance. |
 | **Small to run** | One container and one SQLite file. HTTPS takes two extra lines. |
 
@@ -111,6 +112,16 @@ Open <http://localhost:8000/health>. You should see `{"service":"truthlabs","sta
 3. Click the TruthLabs icon and create an account.
 
 To check something on a page, select it, right-click and choose **Fact-check**.
+
+### Check a video while it plays
+
+1. In the panel, choose **Live**, then **Listen to a tab**.
+2. Pick the tab in Chrome's window, and leave the switch for its audio on.
+3. When you hear something doubtful, choose **Check the last minute**.
+
+What is said appears in the panel, usually within 20 seconds. Verdicts take a minute or two more, and you
+can keep watching meanwhile. Each person can listen for 15 minutes an hour. Music and people talking over
+each other make the transcript worse, and copy-protected video may stay silent.
 
 > [!NOTE]
 > The first recording takes longer, because the speech model (about 500 MB) is downloaded once.
@@ -254,7 +265,7 @@ in the Claude Console protects you from surprises.
 
 | Data | Where it goes |
 |---|---|
-| Recordings | Nowhere. They are transcribed on your server and then deleted. |
+| Recordings, and the sound of tabs | Nowhere. They are transcribed on your server and then deleted. |
 | Texts and transcripts | Into your database, and to Anthropic for checking. The default model, Claude Opus 5.6, requires 30-day data retention at Anthropic. With a local model they go nowhere else. |
 | Search queries about the claims | To Anthropic's web search. With a local model, to the search engines that SearXNG asks. |
 | Passwords and sign-in tokens | Only into your database, as hashes |
@@ -278,6 +289,7 @@ local model.
 | **Allowance per user** | | |
 | `TRUTHLABS_TEXT_CHECKS_PER_HOUR` | `20` | Text checks |
 | `TRUTHLABS_AUDIO_CHECKS_PER_HOUR` | `5` | Recordings |
+| `TRUTHLABS_LIVE_MINUTES_PER_HOUR` | `15` | Minutes of listening to a tab. `0` turns it off. |
 | **Fact-checking** | | |
 | `TRUTHLABS_MODEL` | `claude-opus-5-6` | Model that finds, researches and judges claims. With a local model, its name there. |
 | `TRUTHLABS_MODEL_FALLBACKS` | `true` | Retry a declined request on another Claude model. Set to `false` for Claude Haiku. |
@@ -313,6 +325,7 @@ Interactive documentation is at `/docs` on your server.
 | `GET /v1/me` | Your email and what is left of your allowance |
 | `POST /v1/checks/text` | Check a text |
 | `POST /v1/checks/audio` | Check a recording |
+| `POST /v1/transcribe` | Turn up to 30 seconds of sound into text. Send raw 16 kHz, mono, 16-bit little-endian samples. |
 | `GET /v1/checks/{id}` | Progress and result of a check |
 | `GET /v1/checks` | Your 20 most recent checks |
 | `DELETE /v1/checks/{id}` | Delete a check for good, and stop it if it is running |
@@ -509,6 +522,8 @@ undone.
 
 - Email addresses are not verified, and people cannot reset their own password. With sign-ups open,
   someone can create several accounts to get a larger allowance.
+- Recordings and live listening take turns in speech recognition. A long recording can hold up live text
+  for a few minutes, and on 4 CPU cores about two people can listen at the same time.
 - Run one copy of the server. Checks run inside it, and a second copy sharing the same database would
   mark the first one's running checks as failed.
 

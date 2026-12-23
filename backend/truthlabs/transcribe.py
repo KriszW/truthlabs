@@ -6,7 +6,7 @@ from typing import Protocol
 import av
 import numpy as np
 
-from .errors import CheckError, ServiceError
+from .errors import ServiceError
 
 log = logging.getLogger(__name__)
 
@@ -18,7 +18,8 @@ class AudioError(Exception):
 
 
 class Transcriber(Protocol):
-    def transcribe(self, samples: np.ndarray) -> str: ...
+    def transcribe(self, samples: np.ndarray) -> str:
+        """Return what is said, or an empty string if nobody speaks."""
 
 
 def decode_audio(data: bytes, max_seconds: int) -> np.ndarray:
@@ -91,7 +92,4 @@ class WhisperTranscriber:
                 # Skips silence, where Whisper otherwise tends to make up words.
                 vad_filter=True,
             )
-            text = " ".join(segment.text.strip() for segment in segments).strip()
-        if not text:
-            raise CheckError("No speech was found in that recording.")
-        return text
+            return " ".join(segment.text.strip() for segment in segments).strip()

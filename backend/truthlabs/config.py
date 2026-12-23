@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     # Limits per user
     text_checks_per_hour: int = Field(20, ge=1)
     audio_checks_per_hour: int = Field(5, ge=1)
+    # How long the extension may listen to a playing tab. 0 turns listening off.
+    live_minutes_per_hour: int = Field(15, ge=0)
     # Turn off once everyone has an account, so that strangers cannot spend your API credit.
     # `python -m truthlabs.users` can still add people.
     allow_signups: bool = True

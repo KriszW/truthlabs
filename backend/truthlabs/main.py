@@ -25,17 +25,19 @@ class BodyLimitMiddleware:
 
     def __init__(self, app, settings: Settings):
         self._app = app
-        self._audio_limit = settings.max_audio_bytes + MULTIPART_OVERHEAD
         # A character takes at most 12 bytes in JSON: an escaped surrogate pair.
         self._default_limit = settings.max_text_chars * 12 + 1024
+        self._limits = {
+            "/v1/checks/audio": settings.max_audio_bytes + MULTIPART_OVERHEAD,
+            "/v1/transcribe": checks.MAX_PIECE_SECONDS * checks.BYTES_PER_SECOND,
+        }
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self._app(scope, receive, send)
 
-        is_audio = scope["path"] == "/v1/checks/audio"
-        limit = self._audio_limit if is_audio else self._default_limit
-        detail = f"That {'file' if is_audio else 'request'} is too large."
+        limit = self._limits.get(scope["path"], self._default_limit)
+        detail = f"That {'file' if scope['path'] in self._limits else 'request'} is too large."
         length = dict(scope["headers"]).get(b"content-length", b"")
         if length.isdigit() and int(length) > limit:
             return await JSONResponse({"detail": detail}, 413)(scope, receive, send)

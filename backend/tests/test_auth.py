@@ -78,6 +78,7 @@ async def test_sign_ups_are_limited(api):
         ("GET", "/v1/checks/abc"),
         ("POST", "/v1/checks/text"),
         ("POST", "/v1/checks/audio"),
+        ("POST", "/v1/transcribe"),
         ("POST", "/v1/auth/signout"),
         ("POST", "/v1/me/delete"),
         ("DELETE", "/v1/checks"),
