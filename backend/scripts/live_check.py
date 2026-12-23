@@ -1,8 +1,8 @@
-"""Fact-check a few statements with the real Claude API and compare with the known answers.
+"""Fact-check a few statements with the real model and compare with the known answers.
 
     uv run --env-file .env python scripts/live_check.py
 
-This uses your API key and costs money. Pass your own text to check that instead:
+With Claude, this uses your API key and costs money. Pass your own text to check that instead:
 
     uv run --env-file .env python scripts/live_check.py "Text to check."
 """
@@ -11,11 +11,10 @@ import asyncio
 import sys
 import time
 
-import anthropic
-
 from truthlabs.config import Settings
 from truthlabs.errors import ServiceError
 from truthlabs.factcheck import FactChecker
+from truthlabs.main import make_model
 
 # Each statement, with the verdicts that a good fact-checker could reach.
 KNOWN = [
@@ -34,14 +33,17 @@ async def main() -> int:
     async def on_update() -> None:
         print(".", end="", flush=True)
 
-    async with anthropic.AsyncAnthropic() as client:
-        checker = FactChecker(client, Settings())
-        try:
-            claims, omitted = await checker.find_claims(text)
-            await checker.verify_all(claims, text, on_update)
-        except ServiceError as exc:
-            print(f"\nFailed: {exc}\nCause: {exc.__cause__!r}")
-            return 1
+    settings = Settings()
+    model = make_model(settings)
+    checker = FactChecker(model, settings)
+    try:
+        claims, omitted = await checker.find_claims(text)
+        await checker.verify_all(claims, text, on_update)
+    except ServiceError as exc:
+        print(f"\nFailed: {exc}\nCause: {exc.__cause__!r}")
+        return 1
+    finally:
+        await model.close()
 
     expected = {} if custom else dict(KNOWN)
     wrong = 0

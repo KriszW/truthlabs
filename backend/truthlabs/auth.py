@@ -75,14 +75,27 @@ async def sign_up(body: SignUp, request: Request) -> SessionOut:
     return await _start_session(request, user)
 
 
-@router.post("/signin")
-async def sign_in(body: SignIn, request: Request) -> SessionOut:
+async def _count_password_attempt(request: Request) -> None:
     state = request.app.state
     await state.limiter.consume(
         Limit("signin", state.settings.signins_per_15_minutes, 900),
         _client_ip(request),
         "Too many sign-in attempts. Wait 15 minutes, then try again.",
     )
+
+
+async def confirm_password(request: Request, user: User, password: str) -> None:
+    """Refuse the request unless a signed-in user typed their password again."""
+    await _count_password_attempt(request)
+    if not await asyncio.to_thread(_password_matches, user.password_hash, password):
+        # Not 401, which would mean that the session has ended.
+        raise HTTPException(403, "That password is incorrect.")
+
+
+@router.post("/signin")
+async def sign_in(body: SignIn, request: Request) -> SessionOut:
+    state = request.app.state
+    await _count_password_attempt(request)
     async with state.sessions() as db:
         user = await db.scalar(select(User).where(User.email == body.email.lower()))
     password_hash = user.password_hash if user else _DUMMY_HASH

@@ -33,6 +33,10 @@ The dashboard asks why the extension needs each permission:
 | `localhost` and `127.0.0.1` | Connects to a TruthLabs server on the same computer |
 | Other `https` sites (optional) | Connects to the server the user enters. Chrome asks for that one site only. |
 
+Listening to a tab needs no permission, because Chrome asks the user to pick the tab each time. Describe
+the feature prominently in the store listing all the same, and mention it on the privacy tab: the sound of
+the picked tab goes to the user's server, to be turned into text.
+
 You also need:
 
 - **A privacy policy at a public address.** Read [PRIVACY.md](../PRIVACY.md) and make sure you can keep

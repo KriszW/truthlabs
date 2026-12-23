@@ -29,6 +29,7 @@ class Ticket:
 
     key: str
     window_start: int
+    amount: int = 1
 
 
 class RateLimiter:
@@ -41,29 +42,33 @@ class RateLimiter:
     def __init__(self, sessions: async_sessionmaker):
         self._sessions = sessions
 
-    async def consume(self, limit: Limit, subject: str, message: str) -> Ticket:
+    async def consume(self, limit: Limit, subject: str, message: str, amount: int = 1) -> Ticket:
+        """Count a use, or refuse it with a 429 if `amount` more would pass the limit."""
         now = time.time()
         start = int(now // limit.window_seconds) * limit.window_seconds
         key = f"{limit.name}:{subject}"
         async with self._sessions.begin() as db:
             dialect = {"sqlite": sqlite, "postgresql": postgresql}[db.bind.dialect.name]
-            counted = await db.scalar(
+            counted = amount <= limit.max_uses and await db.scalar(
                 dialect.insert(RateWindow)
-                .values(key=key, window_start=start, count=1)
+                .values(key=key, window_start=start, count=amount)
                 .on_conflict_do_update(
                     index_elements=[RateWindow.key, RateWindow.window_start],
-                    set_={"count": RateWindow.count + 1},
-                    where=RateWindow.count < limit.max_uses,
+                    set_={"count": RateWindow.count + amount},
+                    where=RateWindow.count <= limit.max_uses - amount,
                 )
                 .returning(RateWindow.count)
             )
             await db.execute(
-                delete(RateWindow).where(RateWindow.key == key, RateWindow.window_start < start)
+                # Everyone's old windows, so that no IP address is kept longer than needed.
+                delete(RateWindow).where(
+                    RateWindow.key.startswith(f"{limit.name}:"), RateWindow.window_start < start
+                )
             )
-        if counted is None:
+        if not counted:
             retry_after = max(1, int(start + limit.window_seconds - now) + 1)
             raise HTTPException(429, message, headers={"Retry-After": str(retry_after)})
-        return Ticket(key, start)
+        return Ticket(key, start, amount)
 
     async def refund(self, ticket: Ticket) -> None:
         async with self._sessions.begin() as db:
@@ -72,9 +77,9 @@ class RateLimiter:
                 .where(
                     RateWindow.key == ticket.key,
                     RateWindow.window_start == ticket.window_start,
-                    RateWindow.count > 0,
+                    RateWindow.count >= ticket.amount,
                 )
-                .values(count=RateWindow.count - 1)
+                .values(count=RateWindow.count - ticket.amount)
             )
 
     async def usage(self, limit: Limit, subject: str) -> Usage:

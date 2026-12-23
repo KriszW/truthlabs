@@ -17,6 +17,7 @@
     </header>
 
     <main id="signed-out" hidden>
+      <p id="auth-notice" role="status"></p>
       <h2 id="auth-title">Sign in</h2>
       <form id="auth-form">
         <label>Email <input name="email" type="email" autocomplete="username" required /></label>
@@ -48,7 +49,14 @@
           <legend class="visually-hidden">What to check</legend>
           <label><input type="radio" name="kind" value="text" checked /> <span>Text</span></label>
           <label><input type="radio" name="kind" value="audio" /> <span>Recording</span></label>
+          <label id="live-kind" hidden>
+            <input type="radio" name="kind" value="live" /> <span>Live</span>
+          </label>
         </fieldset>
+        <p id="listening" role="status" hidden>
+          <span id="listening-text"></span>
+          <button id="listen-stop" type="button" class="quiet">Stop</button>
+        </p>
 
         <div id="text-input">
           <label class="visually-hidden" for="text">Text to fact-check</label>
@@ -61,6 +69,17 @@
             <span id="file-name">Choose a recording or drop one here</span>
           </label>
           <p class="hint">It is transcribed first, then the transcript is checked.</p>
+        </div>
+
+        <div id="live-input" hidden>
+          <div id="live-start">
+            <button id="listen" type="button" class="primary">Listen to a tab</button>
+            <p class="hint">
+              Pick a tab that plays a video. What is said appears here, and you check it when you want.
+              Only the sound is used. Keep this panel open.
+            </p>
+          </div>
+          <ol id="transcript" aria-label="What was said" tabindex="0" hidden></ol>
         </div>
 
         <p id="check-error" class="error" role="alert"></p>
@@ -84,6 +103,27 @@
       <details id="recent" hidden>
         <summary>Recent checks</summary>
         <ul id="recent-list"></ul>
+        <p id="recent-error" class="error" role="alert"></p>
+        <button id="delete-all" type="button" class="quiet">Delete all checks</button>
+      </details>
+
+      <details id="delete-account">
+        <summary>Delete account</summary>
+        <form id="delete-form">
+          <p>This deletes your account and all your checks for good.</p>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="128"
+            />
+          </label>
+          <p id="delete-error" class="error" role="alert"></p>
+          <button id="delete-submit" class="primary danger">Delete account</button>
+        </form>
       </details>
     </main>
   </body>

@@ -1,12 +1,16 @@
 import { ApiError, changeServer, loadServer, request } from "./api.js";
+import { Listener } from "./listener.js";
 import { VERDICTS, el, renderClaim, renderMarkedText } from "./render.js";
 
 const POLL_MS = 1500;
+const LIVE_SECONDS = 60; // How far back a live check goes
 const $ = (id) => document.getElementById(id);
 
 let session = null; // { token, email }
 let limits = null;
 let creatingAccount = false;
+let listener = null; // Its transcript stays on screen after it has stopped
+let listening = false;
 let shown = null; // The check on screen
 let watching = 0; // Goes up when another check is opened, which stops polling for the last one
 
@@ -32,14 +36,17 @@ async function startSession({ token, email }) {
 async function endSession(message = "") {
   session = null;
   limits = null;
-  watching++;
-  await chrome.storage.local.remove(["session", "checkId"]);
-  shown = null;
-  $("result").hidden = true;
+  listener?.stop(new Error("Signed out"));
+  listener = null;
+  showTranscript();
+  await chrome.storage.local.remove("session");
+  await closeCheck();
   $("recent").hidden = true;
   $("check-error").textContent = "";
+  $("delete-form").reset();
+  $("delete-account").open = false;
   setCreatingAccount(false);
-  $("auth-error").textContent = message;
+  $("auth-notice").textContent = message;
   showView();
 }
 
@@ -60,6 +67,7 @@ function setCreatingAccount(creating) {
   $("auth-submit").textContent = creating ? "Create account" : "Sign in";
   $("auth-switch").textContent = creating ? "Sign in to an existing account" : "Create an account";
   $("auth-error").textContent = "";
+  $("auth-notice").textContent = "";
 }
 
 $("auth-switch").addEventListener("click", () => setCreatingAccount(!creatingAccount));
@@ -68,6 +76,7 @@ $("auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const json = Object.fromEntries(new FormData(event.target));
   $("auth-error").textContent = "";
+  $("auth-notice").textContent = "";
   $("auth-submit").disabled = true;
   try {
     await startSession(
@@ -85,6 +94,21 @@ $("sign-out").addEventListener("click", async () => {
   await endSession();
   // The panel is signed out either way; this also ends the session on the server.
   request("POST", "/v1/auth/signout", { token }).catch(() => {});
+});
+
+$("delete-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const json = Object.fromEntries(new FormData(event.target));
+  $("delete-error").textContent = "";
+  $("delete-submit").disabled = true;
+  try {
+    await api("POST", "/v1/me/delete", { json });
+    await endSession("Your account and checks were deleted.");
+  } catch (error) {
+    $("delete-error").textContent = error.message;
+  } finally {
+    $("delete-submit").disabled = false;
+  }
 });
 
 function showServer(server) {
@@ -114,6 +138,8 @@ const kind = () => $("check-form").elements.kind.value;
 function showKind() {
   $("text-input").hidden = kind() !== "text";
   $("audio-input").hidden = kind() !== "audio";
+  $("live-input").hidden = kind() !== "live";
+  showSubmit();
   $("check-error").textContent = "";
   showUsage();
 }
@@ -125,11 +151,21 @@ async function refreshUsage() {
 
 function showUsage() {
   if (!limits) return;
-  const { remaining, limit, resets_at } = limits[kind()];
+  // Servers from before live listening, and those that turned it off, have no minutes to give.
+  $("live-kind").hidden = !limits.live?.limit;
+  showListening();
+  // A live check sends text.
+  const { remaining, limit, resets_at } = limits[kind() === "audio" ? "audio" : "text"];
   const time = new Date(resets_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("usage").textContent = remaining
     ? `${remaining} of ${limit} left this hour`
     : `None left. You get ${limit} more at ${time}.`;
+}
+
+function showSubmit() {
+  const live = kind() === "live";
+  $("submit-row").hidden = live && !listener;
+  $("check-submit").textContent = live ? "Check the last minute" : "Fact-check";
 }
 
 $("kind").addEventListener("change", showKind);
@@ -153,7 +189,12 @@ $("check-form").addEventListener("submit", (event) => {
   startCheck();
 });
 
-function readInput() {
+async function readInput() {
+  if (kind() === "live") {
+    const text = await listener.lastWords(LIVE_SECONDS);
+    if (!text) throw new ApiError(0, "Nothing was said in the last minute.");
+    return { json: { text } };
+  }
   if (kind() === "text") {
     const text = $("text").value.trim();
     if (!text) throw new ApiError(0, "Paste some text to check.");
@@ -167,7 +208,7 @@ function readInput() {
   }
   const form = new FormData();
   form.append("file", file);
-  return { form };
+  return { body: form };
 }
 
 async function startCheck() {
@@ -175,7 +216,8 @@ async function startCheck() {
   $("check-error").textContent = "";
   $("check-submit").disabled = true;
   try {
-    const check = await api("POST", `/v1/checks/${kind()}`, readInput());
+    const path = `/v1/checks/${kind() === "audio" ? "audio" : "text"}`;
+    const check = await api("POST", path, await readInput());
     open(check);
   } catch (error) {
     $("check-error").textContent = error.message;
@@ -183,6 +225,70 @@ async function startCheck() {
     $("check-submit").disabled = false;
     if (session) refreshUsage().catch(() => {});
   }
+}
+
+/* Listening to a tab */
+
+$("listen").addEventListener("click", async () => {
+  $("check-error").textContent = "";
+  const mine = new Listener({
+    transcribe: async (body) => {
+      const { text } = await api("POST", "/v1/transcribe", { body });
+      limits.live.remaining = Math.max(0, limits.live.remaining - body.byteLength / 32_000);
+      showListening();
+      return text;
+    },
+    onText: showTranscript,
+    onEnd: (error) => {
+      listening = false;
+      showListening();
+      if (error && session) {
+        $("check-error").textContent = error.message;
+        refreshUsage().catch(() => {});
+      }
+    },
+  });
+  try {
+    await mine.start();
+  } catch (error) {
+    // NotAllowedError: the user closed Chrome's picker.
+    if (error.name !== "NotAllowedError") $("check-error").textContent = error.message;
+    return;
+  }
+  listener = mine;
+  listening = true;
+  showListening();
+  showTranscript();
+});
+
+$("listen-stop").addEventListener("click", () => listener.stop());
+
+function showListening() {
+  $("listening").hidden = !listening;
+  $("live-start").hidden = listening;
+  if (!limits?.live) return;
+  const minutes = Math.ceil(limits.live.remaining / 60);
+  $("listening-text").textContent =
+    `Listening. ${minutes} ${minutes === 1 ? "minute" : "minutes"} left this hour`;
+}
+
+function showTranscript() {
+  const pieces = listener?.pieces.filter((piece) => piece.text) ?? [];
+  const list = $("transcript");
+  // Follow the newest words, unless the user has scrolled up to read.
+  const following = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  list.hidden = !listener;
+  list.replaceChildren(
+    ...(pieces.length
+      ? pieces.map(({ start, text }) => {
+          const seconds = String(Math.floor(start % 60)).padStart(2, "0");
+          const time = `${Math.floor(start / 60)}:${seconds}`;
+          return el("li", {}, [el("time", { textContent: time }), text]);
+        })
+      : [el("li", { className: "hint", textContent: "Nothing was said yet." })]),
+  );
+  if (following) list.scrollTop = list.scrollHeight;
+  showSubmit();
 }
 
 /** Check text that was sent here from a page's right-click menu. */
@@ -229,6 +335,14 @@ async function open(check) {
   }
   refreshUsage().catch(() => {}); // A failed check is given back.
   refreshRecent().catch(() => {});
+}
+
+/** Take the check off the screen, and stop following it. */
+async function closeCheck() {
+  watching++;
+  shown = null;
+  $("result").hidden = true;
+  await chrome.storage.local.remove("checkId");
 }
 
 const isFinished = (check) => check.status === "done" || check.status === "failed";
@@ -318,7 +432,7 @@ async function refreshRecent() {
         dateStyle: "medium",
         timeStyle: "short",
       });
-      const button = el("button", { type: "button" }, [
+      const button = el("button", { type: "button", className: "open" }, [
         el("span", { className: "title", textContent: check.title }),
         el("span", {
           className: "hint",
@@ -326,10 +440,47 @@ async function refreshRecent() {
         }),
       ]);
       button.addEventListener("click", () => openById(check.id));
-      return el("li", {}, [button]);
+      const remove = el("button", { type: "button", className: "quiet", textContent: "Delete" });
+      confirmFirst(remove, check.title, () => deleteChecks(check.id));
+      return el("li", {}, [button, remove]);
     }),
   );
 }
+
+/** Make a button ask for a second click before it does something that cannot be undone. */
+function confirmFirst(button, what, action) {
+  const label = button.textContent;
+  const arm = (armed) => {
+    button.classList.toggle("armed", armed);
+    button.textContent = armed ? "Really delete?" : label;
+    button.ariaLabel = `${button.textContent} ${what}`;
+  };
+  arm(false);
+  button.addEventListener("blur", () => arm(false));
+  button.addEventListener("click", async () => {
+    if (!button.classList.contains("armed")) return arm(true);
+    $("recent-error").textContent = "";
+    button.disabled = true;
+    try {
+      await action();
+    } catch (error) {
+      $("recent-error").textContent = error.message;
+    } finally {
+      button.disabled = false;
+      arm(false);
+    }
+  });
+}
+
+/** Delete one check, or all of them. */
+async function deleteChecks(id) {
+  await api("DELETE", id ? `/v1/checks/${id}` : "/v1/checks");
+  if (!id || shown?.id === id) await closeCheck();
+  await refreshRecent();
+  // The button that had the focus is gone.
+  ($("recent").hidden ? $("text") : $("recent").querySelector("summary")).focus();
+}
+confirmFirst($("delete-all"), "", () => deleteChecks());
 
 async function openById(id) {
   try {

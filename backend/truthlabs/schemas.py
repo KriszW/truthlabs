@@ -18,6 +18,10 @@ class SignIn(BaseModel):
     password: str = Field(max_length=128)
 
 
+class PasswordIn(BaseModel):
+    password: str = Field(max_length=128)
+
+
 class SessionOut(BaseModel):
     token: str
     email: str
@@ -35,6 +39,7 @@ class UsageOut(BaseModel):
 class LimitsOut(BaseModel):
     text: UsageOut
     audio: UsageOut
+    live: UsageOut = Field(description="In seconds of sound")
     max_text_chars: int
     max_audio_bytes: int
 
@@ -78,6 +83,10 @@ class CheckOut(BaseModel):
     error: str | None
     created_at: datetime
     completed_at: datetime | None
+
+
+class TranscriptOut(BaseModel):
+    text: str = Field(description="Empty if nobody speaks")
 
 
 class CheckSummary(BaseModel):
