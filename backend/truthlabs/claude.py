@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections import Counter
 from typing import TypeVar
 
 import anthropic
@@ -38,6 +39,7 @@ T = TypeVar("T", bound=BaseModel)
 
 class ClaudeModel:
     def __init__(self, settings: Settings, client: anthropic.AsyncAnthropic | None = None):
+        self.usage = Counter()
         self._settings = settings
         self._client = client or anthropic.AsyncAnthropic()
         if not (self._client.api_key or self._client.auth_token or self._client.credentials):
@@ -68,6 +70,7 @@ class ClaudeModel:
                     **self._fallback_options(),
                 ) as stream:
                     response = await stream.get_final_message()
+            self._count(response)
             content.extend(response.content)
             if response.stop_reason != "pause_turn":
                 break
@@ -96,12 +99,23 @@ class ClaudeModel:
                     )
             except ValidationError:
                 continue
+            self._count(response)
             if response.stop_reason == "schema_enforcement_failed":
                 continue
             _require_finished(response)
             if response.parsed_output is not None:
                 return response.parsed_output
         raise ServiceError("The fact-checker gave an unusable answer. Try again.")
+
+    def _count(self, response) -> None:
+        used = response.usage
+        self.usage["requests"] += 1
+        self.usage["input_tokens"] += used.input_tokens
+        self.usage["cache_write_tokens"] += used.cache_creation_input_tokens or 0
+        self.usage["cache_read_tokens"] += used.cache_read_input_tokens or 0
+        self.usage["output_tokens"] += used.output_tokens
+        if used.server_tool_use:
+            self.usage["searches"] += used.server_tool_use.web_search_requests
 
     def _fallback_options(self) -> dict:
         if not self._settings.model_fallbacks:

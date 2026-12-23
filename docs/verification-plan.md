@@ -1,6 +1,7 @@
 # Plan: an agent workflow that verifies claims
 
-Status: proposal. Nothing here is built yet.
+Status: the test set of phase 1 is ready. It has not been run with a real model yet, and nothing else here
+is built.
 
 ## Why
 
@@ -81,9 +82,8 @@ quick verdict is "mixed".
 
 Each phase is useful by itself, and stays only if the numbers from phase 1 say that it helps.
 
-1. **Measure.** Grow the four statements in `scripts/live_check.py` to about 80 with known verdicts:
-   numbers, dates, quotes, old news, half-truths, things nobody can know, and several languages. Report
-   wrong confident verdicts, unverified claims, time and cost. Record today's result.
+1. **Measure.** Run the 80 statements in `backend/evals`, and record the result as the starting point.
+   They report wrong verdicts, unsure ones, time and cost. The README explains how to run them.
 2. **Read pages and check quotes.** The largest gain for local models. The server must refuse private and
    internal addresses, also after a redirect, and limit size and time. Otherwise a search result could
    make it open pages on your own network.
@@ -91,8 +91,9 @@ Each phase is useful by itself, and stays only if the numbers from phase 1 say t
 4. **Review.** The reviewer and the one extra round.
 5. **Quick path.** Decide which claims need the full workflow, using the measurements.
 
-A phase is done when wrong confident verdicts go down on the test set, and unverified claims do not rise
-by more than 5 percentage points.
+A phase is done when wrong verdicts go down on the test set, and unsure ones do not rise by more than 5
+percentage points. With 80 statements, a change of a few can be chance. If a result is close, run both
+versions several times before you decide.
 
 ## Decisions to make
 

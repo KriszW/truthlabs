@@ -7,6 +7,7 @@ schema: Ollama, llama.cpp, LM Studio and vLLM all do.
 import asyncio
 import logging
 import re
+from collections import Counter
 from itertools import chain, zip_longest
 from typing import TypeVar
 
@@ -48,6 +49,7 @@ class _Queries(BaseModel):
 
 class LocalModel:
     def __init__(self, settings: Settings, transport: httpx2.AsyncBaseTransport | None = None):
+        self.usage = Counter()
         self._settings = settings
         key = settings.local_llm_key
         self._llm = httpx2.AsyncClient(
@@ -82,7 +84,12 @@ class LocalModel:
             body["reasoning_effort"] = self._settings.local_llm_reasoning
         # An answer that misses the schema can succeed when asked again.
         for _ in range(2):
-            choice = (await self._complete(body))["choices"][0]
+            reply = await self._complete(body)
+            used = reply.get("usage") or {}
+            self.usage["requests"] += 1
+            self.usage["input_tokens"] += used.get("prompt_tokens", 0)
+            self.usage["output_tokens"] += used.get("completion_tokens", 0)
+            choice = reply["choices"][0]
             # Some servers leave a reasoning model's thoughts in front of the answer.
             answer = (choice["message"].get("content") or "").rpartition("</think>")[2]
             try:
@@ -141,6 +148,7 @@ class LocalModel:
         return "", list(sources.values())
 
     async def _search(self, query: str) -> list[dict]:
+        self.usage["searches"] += 1
         url = f"{self._settings.search_url.rstrip('/')}/search"
         try:
             response = await self._search_engine.get(url, params={"q": query, "format": "json"})

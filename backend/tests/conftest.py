@@ -63,9 +63,8 @@ def settings(tmp_path):
     )
 
 
-@pytest.fixture
-def app(settings, claude, transcriber):
-    client = anthropic.AsyncAnthropic(
+def claude_client(claude: FakeClaude) -> anthropic.AsyncAnthropic:
+    return anthropic.AsyncAnthropic(
         api_key="test",
         base_url="http://claude.test",
         max_retries=0,
@@ -73,7 +72,11 @@ def app(settings, claude, transcriber):
             transport=httpx2.ASGITransport(app=claude.app)
         ),
     )
-    return create_app(settings, ClaudeModel(settings, client), transcriber)
+
+
+@pytest.fixture
+def app(settings, claude, transcriber):
+    return create_app(settings, ClaudeModel(settings, claude_client(claude)), transcriber)
 
 
 @pytest.fixture

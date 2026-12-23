@@ -539,6 +539,7 @@ backend/truthlabs/    FastAPI server
   auth.py             accounts and sessions
   ratelimit.py        limits
 extension/            Chrome extension, plain JavaScript with no build step
+backend/evals/        statements with known answers, to measure verdicts
 scripts/              publishing the extension
 ```
 
@@ -558,6 +559,32 @@ which costs money if you use Claude:
 ```bash
 uv run --env-file .env python scripts/live_check.py
 ```
+
+### Measure the verdicts
+
+`backend/evals/statements.jsonl` holds 80 statements with known answers: numbers, dates, quotes, outdated
+facts, half-truths, myths, things nobody can know, other languages and attempts to trick the AI. Use it to
+compare models, or to see whether a change helps. Start with a few, which also shows what all of them
+would cost:
+
+```bash
+uv run --env-file .env python -m evals.run --sample 8
+```
+
+```bash
+uv run --env-file .env python -m evals.run
+```
+
+Each verdict counts as **right**, **wrong** (it misleads) or **unsure** ("unverified", although there is
+an answer). Wrong ones matter most. Failed requests are not counted. Results are saved in
+`backend/evals/results`. To see what changed between two runs:
+
+```bash
+uv run python -m evals.run --show evals/results/NEW.jsonl --compare evals/results/OLD.jsonl
+```
+
+This measures research and judging. It does not test how well claims are picked out of a longer text, or
+speech recognition.
 
 `backend/tests/fake_claude.py` stands in for the Claude API. The file explains how to run the whole
 app against it without a key.

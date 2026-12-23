@@ -11,6 +11,7 @@ A verdict that no source backs is changed to "unverified" in code, whatever the 
 import asyncio
 import logging
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Protocol, TypeVar
@@ -28,6 +29,9 @@ T = TypeVar("T", bound=BaseModel)
 
 class Model(Protocol):
     """A language model that can also search the web: `ClaudeModel` or `LocalModel`."""
+
+    # What was used so far: requests, input_tokens, output_tokens and searches.
+    usage: Counter[str]
 
     async def ask(self, system: str, prompt: str, schema: type[T]) -> T:
         """Return an answer that fits the schema. Raise ServiceError if there is none."""
