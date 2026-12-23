@@ -3,7 +3,7 @@ from sqlalchemy import select, update
 
 from truthlabs.db import AuthSession, User
 from truthlabs.schemas import SignUp
-from truthlabs.users import set_password
+from truthlabs.users import remove, set_password
 
 from .conftest import PASSWORD, sign_up
 
@@ -79,6 +79,9 @@ async def test_sign_ups_are_limited(api):
         ("POST", "/v1/checks/text"),
         ("POST", "/v1/checks/audio"),
         ("POST", "/v1/auth/signout"),
+        ("POST", "/v1/me/delete"),
+        ("DELETE", "/v1/checks"),
+        ("DELETE", "/v1/checks/abc"),
     ],
 )
 async def test_everything_else_needs_sign_in(api, method, path):
@@ -107,3 +110,11 @@ async def test_new_password_replaces_the_old_one_and_ends_sessions(api, auth, se
     old = {**new, "password": PASSWORD}
     assert (await api.post("/v1/auth/signin", json=old)).status_code == 401
     assert (await api.post("/v1/auth/signin", json=new)).status_code == 200
+
+
+async def test_owner_can_delete_a_user(api, auth, settings):
+    assert await remove(settings, "nobody@example.com") is False
+    assert await remove(settings, "Ada@example.com") is True
+    assert (await api.get("/v1/me", headers=auth)).status_code == 401
+    body = {"email": "ada@example.com", "password": PASSWORD}
+    assert (await api.post("/v1/auth/signin", json=body)).status_code == 401

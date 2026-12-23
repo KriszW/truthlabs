@@ -18,6 +18,10 @@ class SignIn(BaseModel):
     password: str = Field(max_length=128)
 
 
+class PasswordIn(BaseModel):
+    password: str = Field(max_length=128)
+
+
 class SessionOut(BaseModel):
     token: str
     email: str

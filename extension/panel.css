@@ -104,6 +104,7 @@ h2 {
   color: var(--refuted);
 }
 .error:empty,
+#auth-notice:empty,
 .hint:empty {
   display: none;
 }
@@ -132,6 +133,9 @@ button {
 .primary:disabled {
   opacity: 0.55;
   cursor: default;
+}
+.danger {
+  background: var(--refuted);
 }
 .quiet {
   padding: 0;
@@ -169,25 +173,33 @@ textarea {
   gap: 18px;
 }
 #auth-form label,
-#server-form label {
+#server-form label,
+#delete-form label {
   display: grid;
   gap: 4px;
   font-weight: 600;
 }
 #auth-form input,
 #auth-form .hint,
-#server-form input {
+#server-form input,
+#delete-form input {
   font-weight: 400;
 }
 
-#server {
+#server,
+#delete-account {
   font-size: 14px;
 }
-#server summary {
+#delete-account {
+  margin-top: 32px;
+}
+#server summary,
+#delete-account summary {
   color: var(--ink-soft);
   cursor: pointer;
 }
-#server-form {
+#server-form,
+#delete-form {
   margin-top: 14px;
 }
 
@@ -383,15 +395,20 @@ textarea {
   margin-top: 12px;
   list-style: none;
 }
-#recent-list button {
-  display: block;
-  width: 100%;
+#recent-list li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+}
+#recent-list .open {
+  flex: 1;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: none;
   text-align: left;
 }
-#recent-list button:hover .title {
+#recent-list .open:hover .title {
   text-decoration: underline;
 }
 #recent-list .title {
@@ -399,6 +416,18 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#recent .quiet {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+#recent .quiet.armed {
+  color: var(--refuted);
+  font-weight: 650;
+}
+#delete-all {
+  margin-top: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {

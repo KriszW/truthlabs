@@ -32,14 +32,14 @@ async function startSession({ token, email }) {
 async function endSession(message = "") {
   session = null;
   limits = null;
-  watching++;
-  await chrome.storage.local.remove(["session", "checkId"]);
-  shown = null;
-  $("result").hidden = true;
+  await chrome.storage.local.remove("session");
+  await closeCheck();
   $("recent").hidden = true;
   $("check-error").textContent = "";
+  $("delete-form").reset();
+  $("delete-account").open = false;
   setCreatingAccount(false);
-  $("auth-error").textContent = message;
+  $("auth-notice").textContent = message;
   showView();
 }
 
@@ -60,6 +60,7 @@ function setCreatingAccount(creating) {
   $("auth-submit").textContent = creating ? "Create account" : "Sign in";
   $("auth-switch").textContent = creating ? "Sign in to an existing account" : "Create an account";
   $("auth-error").textContent = "";
+  $("auth-notice").textContent = "";
 }
 
 $("auth-switch").addEventListener("click", () => setCreatingAccount(!creatingAccount));
@@ -68,6 +69,7 @@ $("auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const json = Object.fromEntries(new FormData(event.target));
   $("auth-error").textContent = "";
+  $("auth-notice").textContent = "";
   $("auth-submit").disabled = true;
   try {
     await startSession(
@@ -85,6 +87,21 @@ $("sign-out").addEventListener("click", async () => {
   await endSession();
   // The panel is signed out either way; this also ends the session on the server.
   request("POST", "/v1/auth/signout", { token }).catch(() => {});
+});
+
+$("delete-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const json = Object.fromEntries(new FormData(event.target));
+  $("delete-error").textContent = "";
+  $("delete-submit").disabled = true;
+  try {
+    await api("POST", "/v1/me/delete", { json });
+    await endSession("Your account and checks were deleted.");
+  } catch (error) {
+    $("delete-error").textContent = error.message;
+  } finally {
+    $("delete-submit").disabled = false;
+  }
 });
 
 function showServer(server) {
@@ -231,6 +248,14 @@ async function open(check) {
   refreshRecent().catch(() => {});
 }
 
+/** Take the check off the screen, and stop following it. */
+async function closeCheck() {
+  watching++;
+  shown = null;
+  $("result").hidden = true;
+  await chrome.storage.local.remove("checkId");
+}
+
 const isFinished = (check) => check.status === "done" || check.status === "failed";
 
 function show(check, fresh = false) {
@@ -318,7 +343,7 @@ async function refreshRecent() {
         dateStyle: "medium",
         timeStyle: "short",
       });
-      const button = el("button", { type: "button" }, [
+      const button = el("button", { type: "button", className: "open" }, [
         el("span", { className: "title", textContent: check.title }),
         el("span", {
           className: "hint",
@@ -326,10 +351,47 @@ async function refreshRecent() {
         }),
       ]);
       button.addEventListener("click", () => openById(check.id));
-      return el("li", {}, [button]);
+      const remove = el("button", { type: "button", className: "quiet", textContent: "Delete" });
+      confirmFirst(remove, check.title, () => deleteChecks(check.id));
+      return el("li", {}, [button, remove]);
     }),
   );
 }
+
+/** Make a button ask for a second click before it does something that cannot be undone. */
+function confirmFirst(button, what, action) {
+  const label = button.textContent;
+  const arm = (armed) => {
+    button.classList.toggle("armed", armed);
+    button.textContent = armed ? "Really delete?" : label;
+    button.ariaLabel = `${button.textContent} ${what}`;
+  };
+  arm(false);
+  button.addEventListener("blur", () => arm(false));
+  button.addEventListener("click", async () => {
+    if (!button.classList.contains("armed")) return arm(true);
+    $("recent-error").textContent = "";
+    button.disabled = true;
+    try {
+      await action();
+    } catch (error) {
+      $("recent-error").textContent = error.message;
+    } finally {
+      button.disabled = false;
+      arm(false);
+    }
+  });
+}
+
+/** Delete one check, or all of them. */
+async function deleteChecks(id) {
+  await api("DELETE", id ? `/v1/checks/${id}` : "/v1/checks");
+  if (!id || shown?.id === id) await closeCheck();
+  await refreshRecent();
+  // The button that had the focus is gone.
+  ($("recent").hidden ? $("text") : $("recent").querySelector("summary")).focus();
+}
+confirmFirst($("delete-all"), "", () => deleteChecks());
 
 async function openById(id) {
   try {

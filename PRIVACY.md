@@ -43,9 +43,9 @@ Connections to a server use HTTPS, unless the server is on your own computer.
 | Email address | To identify your account | Until your account is deleted |
 | Password, only as a hash | To check your sign-in | Until your account is deleted |
 | Sign-in tokens, only as hashes | To keep you signed in | Until you sign out, or until they are cleared after expiring. They normally expire after 30 days. |
-| Checked texts, transcripts, file names, results and times | To show you your results and recent checks | Until they are deleted from the server |
-| Number of checks you made | To apply the hourly limit | Until your next check in a later hour replaces it |
-| IP address with a count of sign-ins and sign-ups | To stop password guessing and mass sign-ups | Until the next attempt from the same address in a later period, or until it is deleted from the server |
+| Checked texts, transcripts, file names, results and times | To show you your results and recent checks | Until you delete them, or your account |
+| Number of checks you made | To apply the hourly limit | Until someone starts a check in a later hour, or your account is deleted |
+| IP address with a count of sign-ins and sign-ups | To stop password guessing and mass sign-ups | Until anyone signs in or signs up in a later period (15 minutes for sign-ins, a day for sign-ups) |
 | IP address, time and requested address, in the server's log | To find faults and abuse | Depends on how the server is set up |
 
 Recordings are transcribed on the server by software that runs there. They are not sent to anyone else,
@@ -79,9 +79,14 @@ including the Limited Use requirements. In particular, the publisher does not:
 
 ## Seeing or deleting your data
 
-You can see your 20 most recent checks in the extension. There is no button to delete checks or your
-account, so ask the person who runs your server to do it. You can also ask them for a copy of your data
-or a correction. Depending on where you live, the law may give you a right to these.
+You can see your 20 most recent checks in the extension, and delete any of them, all of them or your
+whole account. Deleting removes the data from the server's database at once and for good. Copies can
+remain in backups that the person who runs the server made earlier, and at Anthropic for the time given
+above.
+
+If you can't sign in, ask the person who runs your server to delete your account. You can also ask them
+for a copy of your data or a correction. Depending on where you live, the law may give you a right to
+these.
 
 ## Changes
 

@@ -192,7 +192,7 @@ in the Claude Console protects you from surprises.
 | Passwords and sign-in tokens | Only into your database, as hashes |
 
 The [privacy policy](PRIVACY.md) covers the extension and the server in full. If other people use your
-server, you are responsible for their data. There is no command yet to delete a user or old checks.
+server, you are responsible for their data.
 
 ## Settings
 
@@ -242,6 +242,9 @@ Interactive documentation is at `/docs` on your server.
 | `POST /v1/checks/audio` | Check a recording |
 | `GET /v1/checks/{id}` | Progress and result of a check |
 | `GET /v1/checks` | Your 20 most recent checks |
+| `DELETE /v1/checks/{id}` | Delete a check for good, and stop it if it is running |
+| `DELETE /v1/checks` | Delete all your checks |
+| `POST /v1/me/delete` | Delete your account and all your checks. Needs your `password`. |
 | `GET /health` | Whether the server is up. Needs no sign-in. |
 
 **Sign in**
@@ -330,7 +333,7 @@ Errors have a `detail` that says what went wrong.
 | Code | Meaning |
 |---|---|
 | `401` | Not signed in, or a wrong email or password |
-| `403` | This server is closed to new accounts |
+| `403` | This server is closed to new accounts, or the password to delete an account is wrong |
 | `404` | No such check, or it belongs to someone else |
 | `409` | That email already has an account |
 | `413` | The text or file is too large |
@@ -352,6 +355,12 @@ everywhere:
 docker compose exec api python -m truthlabs.users ada@example.com
 ```
 
+**Delete someone** and all their checks. It asks you to confirm:
+
+```bash
+docker compose exec api python -m truthlabs.users ada@example.com --delete
+```
+
 **Update to the latest version.** Checks that are running at that moment fail and can be run again:
 
 ```bash
@@ -364,7 +373,8 @@ git pull && docker compose up -d --build
 docker compose logs -f api
 ```
 
-**Back up** accounts and checks to `truthlabs-backup.db`. The server can stay on:
+**Back up** accounts and checks to `truthlabs-backup.db`. The server can stay on. People you delete later
+are still in older backups, so delete those too:
 
 ```bash
 docker compose exec -T api sh -c "python -m sqlite3 /data/truthlabs.db \"VACUUM INTO '/tmp/backup.db'\" && cat /tmp/backup.db && rm /tmp/backup.db" > truthlabs-backup.db

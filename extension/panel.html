@@ -17,6 +17,7 @@
     </header>
 
     <main id="signed-out" hidden>
+      <p id="auth-notice" role="status"></p>
       <h2 id="auth-title">Sign in</h2>
       <form id="auth-form">
         <label>Email <input name="email" type="email" autocomplete="username" required /></label>
@@ -84,6 +85,27 @@
       <details id="recent" hidden>
         <summary>Recent checks</summary>
         <ul id="recent-list"></ul>
+        <p id="recent-error" class="error" role="alert"></p>
+        <button id="delete-all" type="button" class="quiet">Delete all checks</button>
+      </details>
+
+      <details id="delete-account">
+        <summary>Delete account</summary>
+        <form id="delete-form">
+          <p>This deletes your account and all your checks for good.</p>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="128"
+            />
+          </label>
+          <p id="delete-error" class="error" role="alert"></p>
+          <button id="delete-submit" class="primary danger">Delete account</button>
+        </form>
       </details>
     </main>
   </body>

@@ -1,8 +1,13 @@
 import time
 import uuid
 
-from sqlalchemy import JSON, Float, ForeignKey, Index, String, Text, event
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy import JSON, Float, ForeignKey, Index, String, Text, delete, event
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -60,6 +65,14 @@ class Check(Base):
     completed_at: Mapped[float | None] = mapped_column(Float)
 
 
+async def delete_user(db: AsyncSession, user_id: str) -> None:
+    """Delete a user and everything stored about them."""
+    await db.execute(delete(Check).where(Check.user_id == user_id))
+    await db.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
+    await db.execute(delete(RateWindow).where(RateWindow.key.endswith(f":{user_id}")))
+    await db.execute(delete(User).where(User.id == user_id))
+
+
 def make_engine(url: str) -> AsyncEngine:
     engine = create_async_engine(url)
     if engine.dialect.name == "sqlite":
@@ -68,6 +81,8 @@ def make_engine(url: str) -> AsyncEngine:
         def _configure(connection, _record):
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA foreign_keys=ON")
+            # Overwrite deleted rows, instead of leaving their contents in the file.
+            connection.execute("PRAGMA secure_delete=ON")
 
     return engine
 

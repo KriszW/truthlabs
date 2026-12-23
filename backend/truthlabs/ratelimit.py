@@ -58,7 +58,10 @@ class RateLimiter:
                 .returning(RateWindow.count)
             )
             await db.execute(
-                delete(RateWindow).where(RateWindow.key == key, RateWindow.window_start < start)
+                # Everyone's old windows, so that no IP address is kept longer than needed.
+                delete(RateWindow).where(
+                    RateWindow.key.startswith(f"{limit.name}:"), RateWindow.window_start < start
+                )
             )
         if counted is None:
             retry_after = max(1, int(start + limit.window_seconds - now) + 1)
