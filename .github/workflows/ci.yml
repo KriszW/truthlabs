@@ -47,8 +47,14 @@ jobs:
       - run: curl --fail --retry 5 --retry-all-errors http://localhost:8000/health
       # For localhost, Caddy signs its own certificate, which curl does not trust.
       - run: curl --fail --retry 5 --retry-all-errors --insecure https://localhost/health
+      # The search engine for local models. This only checks that it starts and answers in JSON.
+      - run: docker compose up --detach search
+      - run: >
+          docker compose exec -T api python -c
+          "import json, time, urllib.request as r; time.sleep(15);
+          print(json.load(r.urlopen('http://search:8080/search?q=test&format=json', timeout=40)).keys())"
       - if: failure()
-        run: docker compose --profile https logs
+        run: docker compose --profile https --profile local logs
 
   extension:
     runs-on: ubuntu-latest

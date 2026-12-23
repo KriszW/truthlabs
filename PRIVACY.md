@@ -4,15 +4,16 @@ Last updated: 23 December 2026
 
 This policy covers the TruthLabs Chrome extension and the TruthLabs server it connects to.
 
-**In short:** the extension sends what you check to the server you choose. That server sends the text
-to Anthropic, whose AI does the fact-checking. There are no ads, no analytics and no tracking, and your
+**In short:** the extension sends what you check to the server you choose. That server usually sends the
+text to Anthropic, whose AI does the fact-checking, but it can also run an AI model of its own. There are no ads, no analytics and no tracking, and your
 data is never sold.
 
 ## Who handles your data
 
 You choose the server on the sign-in screen. Whoever runs it is responsible for the data on it:
 
-- **You run it yourself:** the data stays with you, apart from what goes to Anthropic.
+- **You run it yourself:** the data stays with you, apart from what goes to the parties listed under
+  [Who else receives data](#who-else-receives-data).
 - **Someone else runs it,** such as your employer: ask them how they handle your data. They can see and
   change what is on their server, and may have a policy of their own.
 - **The publisher of this extension runs it:** this whole policy applies to that server.
@@ -53,12 +54,15 @@ and they are deleted after transcription.
 
 ## Who else receives data
 
-- **Anthropic** receives the text you check, or the transcript of your recording. It does not receive
+- **Anthropic,** if the server uses Claude, receives the text you check, or the transcript of your recording. It does not receive
   your recording, email address, password or IP address from the server. Anthropic normally deletes this
   data within 30 days, and does not use it to train its models unless the person who runs the server has
   agreed to that. See [Anthropic's data retention policy](https://privacy.claude.com/en/articles/7996866).
-- **Web search,** through Anthropic, receives search queries about the claims in your text. A query can
-  contain words from your text.
+- **Web search** receives search queries about the claims in your text. A query can contain words from
+  your text. With Claude, the queries go through Anthropic. Otherwise the server sends them to public
+  search engines, which see the server's address, not yours.
+- **Another AI provider,** if the person who runs the server has set one up in place of Claude or a model
+  of their own. Ask them.
 - **The company that hosts the server,** if there is one, stores the server's data.
 
 Data is otherwise shared only if the law requires it. When you open a source, you visit that website, and

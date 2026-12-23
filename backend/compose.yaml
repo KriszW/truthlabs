@@ -13,6 +13,9 @@ services:
     ports:
       # Only this machine can connect. Other devices come in through the https service below.
       - "127.0.0.1:${PORT:-8000}:8000"
+    # Lets the server use a model that runs on this machine, outside Docker.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
   # Gets a certificate for DOMAIN and renews it. Starts when COMPOSE_PROFILES=https is in .env.
@@ -30,6 +33,33 @@ services:
       - api
     restart: unless-stopped
 
+  # A language model and a search engine of your own, instead of Claude. They start when
+  # COMPOSE_PROFILES contains `local`. Only the server can reach them.
+  ollama:
+    image: ollama/ollama
+    profiles: [local]
+    environment:
+      # Ollama silently cuts off a prompt that is longer than this.
+      OLLAMA_CONTEXT_LENGTH: 16384
+    volumes:
+      - language-models:/root/.ollama
+    # Uncomment to use an NVIDIA GPU. It needs the NVIDIA Container Toolkit.
+    # gpus: all
+    restart: unless-stopped
+
+  search:
+    image: searxng/searxng
+    profiles: [local]
+    environment:
+      # SearXNG refuses to start with its default. It protects nothing here: only the server connects.
+      SEARXNG_SECRET: only-used-inside-this-network
+      # Its default address needs IPv6, which not every machine has.
+      GRANIAN_HOST: 0.0.0.0
+    volumes:
+      - ./searxng.yml:/etc/searxng/settings.yml:ro
+    restart: unless-stopped
+
 volumes:
   data:
   certificates:
+  language-models:

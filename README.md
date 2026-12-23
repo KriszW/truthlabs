@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp;|&nbsp;
   <a href="#put-it-online">Put it online</a> &nbsp;|&nbsp;
+  <a href="#use-a-local-model">Local models</a> &nbsp;|&nbsp;
   <a href="#settings">Settings</a> &nbsp;|&nbsp;
   <a href="#api">API</a> &nbsp;|&nbsp;
   <a href="#look-after-your-server">Maintenance</a> &nbsp;|&nbsp;
@@ -20,7 +21,7 @@
 
 TruthLabs finds the claims in a text or a recording, looks each one up on the web, and tells you
 what holds up. Every verdict comes with the pages and passages behind it. You run the server
-yourself, with your own API key, and use it from a Chrome side panel or over HTTP.
+yourself, with Claude or a model on your own hardware, and use it from a Chrome side panel or over HTTP.
 
 <table>
   <tr>
@@ -48,6 +49,7 @@ yourself, with your own API key, and use it from a Chrome side panel or over HTT
 | **Text and audio** | Paste text, select it on any page, or upload a recording of up to 15 minutes. |
 | **Sources you can open** | Links and quotes come from the search tool itself. The AI cannot make one up. |
 | **Honest verdicts** | Supported, refuted, mixed or unverified. Without a source behind it, a verdict becomes "unverified". |
+| **Claude or your own model** | Use Claude with an API key, or a local model through Ollama and similar servers. |
 | **Private recordings** | Speech recognition runs on your server. Audio never leaves it and is not saved. |
 | **Accounts and limits** | Everyone signs in, and each person has an hourly allowance. |
 | **Small to run** | One container and one SQLite file. HTTPS takes two extra lines. |
@@ -63,11 +65,11 @@ flowchart LR
 ```
 
 1. **Transcribe.** Whisper, a speech recognition neural network, turns a recording into text.
-2. **Find claims.** Claude picks out what evidence could confirm or refute. Opinions, jokes and
+2. **Find claims.** The model picks out what evidence could confirm or refute. Opinions, jokes and
    predictions are left alone.
-3. **Research.** For each claim, Claude searches for evidence on both sides. The API attaches the
-   address and passage of each search result it relies on.
-4. **Judge.** A separate request decides from those citations alone. It refers to sources by number,
+3. **Research.** For each claim, the model searches the web. The search itself supplies the address and
+   passage of every source.
+4. **Judge.** A separate request decides from those sources alone. It refers to sources by number,
    so it has no way to add a link of its own.
 
 > [!IMPORTANT]
@@ -77,7 +79,8 @@ flowchart LR
 ## Quick start
 
 You need [Docker](https://docs.docker.com/get-docker/) with Compose, 2 GB of free memory, and an
-[Anthropic API key](https://platform.claude.com/).
+[Anthropic API key](https://platform.claude.com/). To do without the key, [use a local
+model](#use-a-local-model) instead.
 
 **1. Get the code**
 
@@ -127,6 +130,69 @@ The database is created in the folder you start it from.
 
 </details>
 
+## Use a local model
+
+TruthLabs can run without Claude. A model on your own hardware does the fact-checking, and
+[SearXNG](https://docs.searxng.org/), a search engine that you also run yourself, finds the sources. It
+costs nothing per check, and your texts stay with you. Only the search queries go out, to public search
+engines.
+
+> [!WARNING]
+> Expect weaker verdicts than with Claude. Small models misread evidence more often, and they only see
+> the short snippets that the search returns, not the whole pages.
+
+**1. Put this in `.env`:**
+
+```ini
+COMPOSE_PROFILES=local
+TRUTHLABS_LOCAL_LLM_URL=http://ollama:11434/v1
+TRUTHLABS_MODEL=qwen3:8b
+TRUTHLABS_SEARCH_URL=http://search:8080
+TRUTHLABS_MAX_PARALLEL_CLAIMS=1
+```
+
+For HTTPS as well, write `COMPOSE_PROFILES=https,local`.
+
+**2. Start everything.** This downloads about 4 GB, and needs 10 GB of disk space:
+
+```bash
+docker compose up -d --build
+```
+
+**3. Download the model,** about 5 GB for this one:
+
+```bash
+docker compose exec ollama ollama pull qwen3:8b
+```
+
+**Choosing a model.** Any model from the [Ollama library](https://ollama.com/library) works. Bigger ones
+judge better. It should fit in the memory of your graphics card, with a few GB to spare.
+
+**Speed.** Use a GPU if you can. For an NVIDIA card, uncomment `gpus: all` in `compose.yaml`. Without a GPU,
+pick `qwen3:4b` and add `TRUTHLABS_LOCAL_LLM_REASONING=none`. On 4 CPU cores, a claim then took about 40
+seconds. With reasoning on, it takes several times as long.
+
+<details>
+<summary><b>Use Ollama, LM Studio, llama.cpp or vLLM outside Docker</b></summary>
+
+<br>
+
+On a Mac this is the better way, because Docker cannot use its graphics chip there. Any server works that
+offers OpenAI's chat API with JSON schemas. From inside Docker, your own machine is called
+`host.docker.internal`:
+
+```ini
+TRUTHLABS_LOCAL_LLM_URL=http://host.docker.internal:11434/v1
+```
+
+- The server must accept connections from Docker. For Ollama on Linux, set `OLLAMA_HOST=0.0.0.0`, and make
+  sure that a firewall keeps strangers out.
+- **Give the model room for at least 16,000 tokens.** Ollama cuts off longer prompts without a word. Set
+  `OLLAMA_CONTEXT_LENGTH=16384`.
+- To start only the search engine from this setup, run `docker compose up -d api search`.
+
+</details>
+
 ## Put it online
 
 The server only accepts connections from its own machine until you do this.
@@ -146,8 +212,9 @@ COMPOSE_PROFILES=https
 docker compose up -d
 ```
 
-[Caddy](https://caddyserver.com/) now serves `https://truthlabs.example.com`. It gets the certificate
-and renews it for you.
+Your server is now at `https://truthlabs.example.com`. The second line starts
+[Caddy](https://caddyserver.com/), a small web server that sits in front of TruthLabs. It encrypts the
+connection, so nobody can read your password on the way, and renews the certificate for you.
 
 **4. Connect the extension.** On its sign-in screen, open **Server**, enter your address and choose
 **Use this server**. Chrome asks for permission to connect to it.
@@ -176,7 +243,8 @@ Leave out `COMPOSE_PROFILES`, and forward your domain to `127.0.0.1:8000`. The p
 
 ### What it costs
 
-You pay Anthropic for what your server uses. By default, one check covers up to 8 claims with up to 4
+With a [local model](#use-a-local-model), a check costs nothing but electricity. With Claude, you pay
+Anthropic for what your server uses. By default, one check covers up to 8 claims with up to 4
 searches each. Searches cost $10 per 1,000, so at most $0.32 a check, and
 [Claude usage](https://platform.claude.com/docs/en/about-claude/pricing) comes on top. Lower
 `TRUTHLABS_MAX_CLAIMS` or `TRUTHLABS_MAX_SEARCHES_PER_CLAIM` to spend less. A monthly spending limit
@@ -187,8 +255,8 @@ in the Claude Console protects you from surprises.
 | Data | Where it goes |
 |---|---|
 | Recordings | Nowhere. They are transcribed on your server and then deleted. |
-| Texts and transcripts | To Anthropic for checking, and into your database. The default model, Claude Opus 5.6, requires 30-day data retention at Anthropic. |
-| Search queries about the claims | To Anthropic's web search |
+| Texts and transcripts | Into your database, and to Anthropic for checking. The default model, Claude Opus 5.6, requires 30-day data retention at Anthropic. With a local model they go nowhere else. |
+| Search queries about the claims | To Anthropic's web search. With a local model, to the search engines that SearXNG asks. |
 | Passwords and sign-in tokens | Only into your database, as hashes |
 
 The [privacy policy](PRIVACY.md) covers the extension and the server in full. If other people use your
@@ -196,11 +264,12 @@ server, you are responsible for their data.
 
 ## Settings
 
-Set these in `.env`, then run `docker compose up -d`. Everything except the API key is optional.
+Set these in `.env`, then run `docker compose up -d`. Everything is optional, except the API key or a
+local model.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | | Your key for the Claude API |
+| `ANTHROPIC_API_KEY` | | Your key for the Claude API. Not needed with a local model. |
 | **Access** | | |
 | `TRUTHLABS_ALLOW_SIGNUPS` | `true` | Whether anyone can create an account |
 | `TRUTHLABS_SESSION_DAYS` | `30` | Days until people have to sign in again |
@@ -210,8 +279,12 @@ Set these in `.env`, then run `docker compose up -d`. Everything except the API 
 | `TRUTHLABS_TEXT_CHECKS_PER_HOUR` | `20` | Text checks |
 | `TRUTHLABS_AUDIO_CHECKS_PER_HOUR` | `5` | Recordings |
 | **Fact-checking** | | |
-| `TRUTHLABS_MODEL` | `claude-opus-5-6` | Claude model that finds, researches and judges claims |
+| `TRUTHLABS_MODEL` | `claude-opus-5-6` | Model that finds, researches and judges claims. With a local model, its name there. |
 | `TRUTHLABS_MODEL_FALLBACKS` | `true` | Retry a declined request on another Claude model. Set to `false` for Claude Haiku. |
+| `TRUTHLABS_LOCAL_LLM_URL` | | Address of a model server with an OpenAI-style API. Setting it turns Claude off. |
+| `TRUTHLABS_LOCAL_LLM_KEY` | | Its API key, if it needs one |
+| `TRUTHLABS_LOCAL_LLM_REASONING` | | How long a reasoning model thinks: `none`, `low`, `medium` or `high` |
+| `TRUTHLABS_SEARCH_URL` | | Address of the SearXNG server that a local model searches with |
 | `TRUTHLABS_MAX_CLAIMS` | `8` | Claims per check. The rest are counted and reported. |
 | `TRUTHLABS_MAX_SEARCHES_PER_CLAIM` | `4` | Web searches per claim |
 | `TRUTHLABS_MAX_PARALLEL_CLAIMS` | `6` | Claims checked at the same time, over all users |
@@ -224,7 +297,7 @@ Set these in `.env`, then run `docker compose up -d`. Everything except the API 
 | `TRUTHLABS_MAX_AUDIO_BYTES` | `26214400` | Largest upload (25 MB) |
 | **Server** | | |
 | `DOMAIN` | | Domain to serve over HTTPS (Docker only) |
-| `COMPOSE_PROFILES` | | Set to `https` to turn HTTPS on (Docker only) |
+| `COMPOSE_PROFILES` | | `https` turns HTTPS on, `local` starts Ollama and SearXNG, `https,local` does both (Docker only) |
 | `PORT` | `8000` | Port on your machine (Docker only) |
 | `TRUTHLABS_DATABASE_URL` | `/data/truthlabs.db` in Docker | SQLite database, as `sqlite+aiosqlite:///path` |
 
@@ -424,7 +497,9 @@ undone.
 | What you see | What to do |
 |---|---|
 | **Can't reach TruthLabs** | See if it is running with `docker compose ps`, and check the address under **Server** on the sign-in screen. |
-| **Fact-checking is not set up correctly on the server** | The API key is missing or wrong. Fix `ANTHROPIC_API_KEY` in `.env`, then run `docker compose up -d`. |
+| **Fact-checking is not set up correctly on the server** | The API key is missing or wrong. Fix `ANTHROPIC_API_KEY` in `.env`, then run `docker compose up -d`. With a local model, check that `docker compose exec ollama ollama list` shows it. |
+| **Web search is unavailable right now** | With a local model: public search engines may be turning your server away, often only for a while. See `docker compose logs search`. |
+| **The fact-checker took too long** | The local model is too slow for this machine. Use a smaller one, or set `TRUTHLABS_LOCAL_LLM_REASONING=none`. |
 | **Speech recognition is not set up correctly on the server** | The speech model could not be loaded. The server needs to reach `huggingface.co` and its download servers once. The logs have the details. |
 | **The container restarts during a recording** | It probably ran out of memory. Try `TRUTHLABS_WHISPER_MODEL=base`. |
 | **No certificate** | The domain must point at this server, with ports 80 and 443 open. See `docker compose logs https`. |
@@ -441,7 +516,9 @@ undone.
 
 ```
 backend/truthlabs/    FastAPI server
-  factcheck.py        finds, researches and judges claims
+  factcheck.py        finds and judges claims
+  claude.py           Claude and its web search
+  local.py            local models and SearXNG
   transcribe.py       speech recognition
   checks.py           check endpoints and background work
   auth.py             accounts and sessions
@@ -461,7 +538,7 @@ uv run ruff check .
 ```
 
 The tests never call the real Claude API. To see real verdicts on statements with known answers,
-which uses your key and costs money:
+which costs money if you use Claude:
 
 ```bash
 uv run --env-file .env python scripts/live_check.py
@@ -469,5 +546,8 @@ uv run --env-file .env python scripts/live_check.py
 
 `backend/tests/fake_claude.py` stands in for the Claude API. The file explains how to run the whole
 app against it without a key.
+
+[docs/verification-plan.md](docs/verification-plan.md) is a plan for checking claims more thoroughly with
+several agents.
 
 To release the extension on the Chrome Web Store, follow [docs/publishing.md](docs/publishing.md).

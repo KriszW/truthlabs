@@ -8,6 +8,7 @@ import httpx2
 import numpy as np
 import pytest
 
+from truthlabs.claude import ClaudeModel
 from truthlabs.config import Settings
 from truthlabs.main import create_app
 
@@ -72,7 +73,7 @@ def app(settings, claude, transcriber):
             transport=httpx2.ASGITransport(app=claude.app)
         ),
     )
-    return create_app(settings, client, transcriber)
+    return create_app(settings, ClaudeModel(settings, client), transcriber)
 
 
 @pytest.fixture

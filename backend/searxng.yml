@@ -1,0 +1,5 @@
+# Settings for the search engine that a local model uses. See https://docs.searxng.org/admin/settings/
+use_default_settings: true
+
+search:
+  formats: [html, json] # TruthLabs reads the JSON.

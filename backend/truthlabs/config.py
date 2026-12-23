@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     # Lets the API retry a declined request on another Claude model. Turn off for models
     # that have no server-side fallback, such as Claude Haiku.
     model_fallbacks: bool = True
+    # Use a model on your own hardware instead of Claude: the address of a server that offers
+    # OpenAI's API, such as http://localhost:11434/v1 for Ollama. `model` is then its model name.
+    local_llm_url: str = ""
+    local_llm_key: str = ""
+    # How long a reasoning model thinks before it answers: none, low, medium or high. Empty leaves
+    # it to the model server.
+    local_llm_reasoning: str = ""
+    # The SearXNG server that a local model searches with. Claude has its own search.
+    search_url: str = ""
     max_claims: int = Field(8, ge=1)
     max_searches_per_claim: int = Field(4, ge=1)
     # Claims researched at the same time, across all users.
@@ -40,3 +49,11 @@ class Settings(BaseSettings):
     # Limits per IP address
     signins_per_15_minutes: int = Field(10, ge=1)
     signups_per_day: int = Field(5, ge=1)
+
+    @model_validator(mode="after")
+    def _local_model_is_complete(self):
+        if self.local_llm_url and not (self.search_url and "model" in self.model_fields_set):
+            raise ValueError(
+                "TRUTHLABS_LOCAL_LLM_URL also needs TRUTHLABS_MODEL and TRUTHLABS_SEARCH_URL."
+            )
+        return self
