@@ -1,0 +1,94 @@
+# TruthLabs privacy policy
+
+Last updated: 23 December 2026
+
+This policy covers the TruthLabs Chrome extension and the TruthLabs server it connects to.
+
+**In short:** the extension sends what you check to the server you choose. That server sends the text
+to Anthropic, whose AI does the fact-checking. There are no ads, no analytics and no tracking, and your
+data is never sold.
+
+## Who handles your data
+
+You choose the server on the sign-in screen. Whoever runs it is responsible for the data on it:
+
+- **You run it yourself:** the data stays with you, apart from what goes to Anthropic.
+- **Someone else runs it,** such as your employer: ask them how they handle your data. They can see and
+  change what is on their server, and may have a policy of their own.
+- **The publisher of this extension runs it:** this whole policy applies to that server.
+
+The publisher receives nothing from the extension unless you use a server the publisher runs.
+
+## What the extension handles
+
+| Data | When | Where it goes |
+|---|---|---|
+| Email address and password | When you sign in or create an account | To your server. The extension does not keep your password. |
+| Text you check | When you choose **Fact-check** | To your server |
+| Text you select on a page | Only when you right-click it and choose **Fact-check** | To your server. If you are signed out, it waits in Chrome until you sign in or close the browser. |
+| Recordings and their file names | When you choose **Fact-check** | To your server |
+
+The extension does not read the pages you visit or your browsing history.
+
+In Chrome, on your device, it stores your email address, a sign-in token, the server address and the ID
+of your last check. Signing out deletes all of these except the server address. Removing the extension
+deletes everything.
+
+Connections to a server use HTTPS, unless the server is on your own computer.
+
+## What the server keeps
+
+| Data | Why | How long |
+|---|---|---|
+| Email address | To identify your account | Until your account is deleted |
+| Password, only as a hash | To check your sign-in | Until your account is deleted |
+| Sign-in tokens, only as hashes | To keep you signed in | Until you sign out, or until they are cleared after expiring. They normally expire after 30 days. |
+| Checked texts, transcripts, file names, results and times | To show you your results and recent checks | Until they are deleted from the server |
+| Number of checks you made | To apply the hourly limit | Until your next check in a later hour replaces it |
+| IP address with a count of sign-ins and sign-ups | To stop password guessing and mass sign-ups | Until the next attempt from the same address in a later period, or until it is deleted from the server |
+| IP address, time and requested address, in the server's log | To find faults and abuse | Depends on how the server is set up |
+
+Recordings are transcribed on the server by software that runs there. They are not sent to anyone else,
+and they are deleted after transcription.
+
+## Who else receives data
+
+- **Anthropic** receives the text you check, or the transcript of your recording. It does not receive
+  your recording, email address, password or IP address from the server. Anthropic normally deletes this
+  data within 30 days, and does not use it to train its models unless the person who runs the server has
+  agreed to that. See [Anthropic's data retention policy](https://privacy.claude.com/en/articles/7996866).
+- **Web search,** through Anthropic, receives search queries about the claims in your text. A query can
+  contain words from your text.
+- **The company that hosts the server,** if there is one, stores the server's data.
+
+Data is otherwise shared only if the law requires it. When you open a source, you visit that website, and
+its own privacy policy applies.
+
+Do not check text or recordings that you are not allowed to share with these parties.
+
+## Limits on use
+
+Your data is used only to fact-check what you submit, to run your account and to keep the server secure.
+This use complies with the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies),
+including the Limited Use requirements. In particular, the publisher does not:
+
+- sell your data, or pass it to data brokers or advertisers
+- use it for advertising, or to judge whether you qualify for credit
+- read what you check, unless you ask for help with it, security requires it or the law requires it
+
+## Seeing or deleting your data
+
+You can see your 20 most recent checks in the extension. There is no button to delete checks or your
+account, so ask the person who runs your server to do it. You can also ask them for a copy of your data
+or a correction. Depending on where you live, the law may give you a right to these.
+
+## Changes
+
+Changes appear on this page with a new date. The page's
+[history](https://github.com/KriszW/truthlabs/commits/main/PRIVACY.md) shows every earlier version.
+
+## Contact
+
+For questions about the extension or a server the publisher runs, use the contact address on the
+extension's Chrome Web Store page. For any other server, contact the person who runs it.

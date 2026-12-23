@@ -191,6 +191,9 @@ in the Claude Console protects you from surprises.
 | Search queries about the claims | To Anthropic's web search |
 | Passwords and sign-in tokens | Only into your database, as hashes |
 
+The [privacy policy](PRIVACY.md) covers the extension and the server in full. If other people use your
+server, you are responsible for their data. There is no command yet to delete a user or old checks.
+
 ## Settings
 
 Set these in `.env`, then run `docker compose up -d`. Everything except the API key is optional.

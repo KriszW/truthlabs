@@ -35,8 +35,10 @@ The dashboard asks why the extension needs each permission:
 
 You also need:
 
-- **A privacy policy at a public address.** The extension handles passwords and the text people check.
-  Say that these go to the server the user chose, and from there the text goes to Anthropic.
+- **A privacy policy at a public address.** Read [PRIVACY.md](../PRIVACY.md) and make sure you can keep
+  its promises. Then enter `https://github.com/KriszW/truthlabs/blob/main/PRIVACY.md`, which works once
+  the file is on `main`. The policy sends questions to the contact address on your store page, so add one
+  that you read.
 - **A server Google's reviewers can use.** Without one they only see a sign-in screen. Put its address
   and a test account under **Test instructions**.
 
