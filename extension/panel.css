@@ -1,0 +1,409 @@
+/* The colours are litmus paper: blue passes, red fails, purple sits between the two. */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("fonts/schibsted-grotesk-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("fonts/schibsted-grotesk-latin-ext.woff2") format("woff2");
+  font-weight: 400 900;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #1d1830);
+  --ink: light-dark(#241a40, #eeebf8);
+  --ink-soft: light-dark(#625a7d, #aca4c6);
+  --field: light-dark(#f3f1fa, #2a2442);
+  --edge: light-dark(#857da0, #7d749c);
+  --action: light-dark(#3a2a6b, #d6ccf7);
+  --on-action: light-dark(#ffffff, #1d1830);
+
+  --supported: light-dark(#1f49b6, #a3bcff);
+  --supported-wash: light-dark(#d5e0ff, #2a3f7d);
+  --refuted: light-dark(#b3163a, #ffa9b6);
+  --refuted-wash: light-dark(#ffd7dd, #74243b);
+  --mixed: light-dark(#7a2b99, #e3aef7);
+  --mixed-wash: light-dark(#f0d9f8, #5b2a72);
+  --unverified: light-dark(#5a5470, #c5bfd8);
+  --unverified-wash: light-dark(#e6e3ee, #433d58);
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  padding: 16px 16px 40px;
+  min-width: 280px;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 15px/1.5 "Schibsted Grotesk", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+p,
+ol,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+a {
+  color: inherit;
+}
+:focus-visible,
+#drop:focus-within,
+#kind label:focus-within {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 20px;
+}
+h1 {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+#account {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.error {
+  color: var(--refuted);
+}
+.error:empty,
+.hint:empty {
+  display: none;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.primary {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.quiet {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+form {
+  display: grid;
+  gap: 14px;
+}
+input:not([type="radio"]),
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+textarea {
+  display: block;
+  resize: vertical;
+}
+::placeholder {
+  color: var(--ink-soft);
+}
+
+#signed-out {
+  display: grid;
+  gap: 18px;
+}
+#auth-form label,
+#server-form label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+#auth-form input,
+#auth-form .hint,
+#server-form input {
+  font-weight: 400;
+}
+
+#server {
+  font-size: 14px;
+}
+#server summary {
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+#server-form {
+  margin-top: 14px;
+}
+
+#kind {
+  display: flex;
+  gap: 20px;
+}
+#kind label {
+  border-radius: 2px;
+  cursor: pointer;
+}
+#kind input {
+  position: absolute;
+  opacity: 0;
+}
+#kind span {
+  display: block;
+  padding-bottom: 2px;
+  border-bottom: 3px solid transparent;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+#kind :checked + span {
+  border-color: var(--action);
+  color: var(--ink);
+}
+#text-input,
+#audio-input {
+  display: grid;
+  gap: 6px;
+}
+#drop {
+  display: grid;
+  place-items: center;
+  min-height: 112px;
+  padding: 16px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 6px;
+  background: var(--field);
+  text-align: center;
+  cursor: pointer;
+}
+#drop.over {
+  border-style: solid;
+  border-color: var(--action);
+}
+#drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+#submit-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#result {
+  margin-top: 32px;
+}
+
+/* One segment per claim. Each takes on its verdict's colour from the bottom, like dipped litmus. */
+#strip {
+  display: flex;
+  gap: 3px;
+  height: 30px;
+  margin-bottom: 14px;
+}
+#strip span {
+  flex: 1;
+  background: linear-gradient(var(--dip, transparent), var(--dip, transparent)) bottom / 100% 0%
+    no-repeat var(--field);
+  transition: background-size 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+#strip .supported,
+#strip .refuted,
+#strip .mixed,
+#strip .unverified {
+  --dip: var(--tone);
+  background-size: 100% 100%;
+}
+#strip .busy {
+  animation: wait 1.6s ease-in-out infinite alternate;
+}
+@keyframes wait {
+  to {
+    background-color: var(--unverified-wash);
+  }
+}
+
+.supported {
+  --tone: var(--supported);
+  --wash: var(--supported-wash);
+}
+.refuted {
+  --tone: var(--refuted);
+  --wash: var(--refuted-wash);
+}
+.mixed {
+  --tone: var(--mixed);
+  --wash: var(--mixed-wash);
+}
+.unverified {
+  --tone: var(--unverified);
+  --wash: var(--unverified-wash);
+}
+
+#result-note {
+  margin-top: 4px;
+}
+#checked-text {
+  max-height: 300px;
+  margin-top: 16px;
+  overflow-y: auto;
+  font-size: 16px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+#checked-text a {
+  padding: 2px 1px;
+  background: var(--wash, var(--field));
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  text-decoration: none;
+}
+#checked-text a:hover {
+  text-decoration: underline;
+}
+
+#claims {
+  display: grid;
+  gap: 30px;
+  margin: 28px 0 24px;
+  list-style: none;
+}
+#claims:empty {
+  display: none;
+}
+#claims > li {
+  scroll-margin-top: 16px;
+}
+.verdict {
+  display: inline-block;
+  padding: 1px 8px;
+  background: var(--wash, var(--field));
+  color: var(--tone, var(--ink-soft));
+  font-size: 14px;
+  font-weight: 700;
+}
+.claim {
+  margin: 6px 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.ref {
+  padding: 0 2px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.sources {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-left: 22px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.sources li::marker {
+  color: var(--ink-soft);
+  font-weight: 650;
+}
+.sources a {
+  font-weight: 600;
+}
+.sources q {
+  display: block;
+  margin-top: 2px;
+}
+
+#recent {
+  margin-top: 32px;
+}
+#recent summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+#recent-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+  list-style: none;
+}
+#recent-list button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+#recent-list button:hover .title {
+  text-decoration: underline;
+}
+#recent-list .title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

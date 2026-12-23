@@ -1,0 +1,70 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      # The tests use a stand-in for the Claude API, so they need no API key.
+      - run: uv run --locked --python ${{ matrix.python-version }} pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: cp .env.example .env
+      - run: docker compose --profile https up --detach --build --wait --wait-timeout 90
+      - run: curl --fail --retry 5 --retry-all-errors http://localhost:8000/health
+      # For localhost, Caddy signs its own certificate, which curl does not trust.
+      - run: curl --fail --retry 5 --retry-all-errors --insecure https://localhost/health
+      - if: failure()
+        run: docker compose --profile https logs
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check the syntax
+        run: |
+          for file in extension/*.js; do
+            node --check --input-type=module < "$file"
+          done
+      # Chrome refuses to pack an extension with an invalid manifest or missing files.
+      - run: google-chrome --headless --no-sandbox --pack-extension="$PWD/extension"
+      # The download is a ZIP that the Chrome Web Store accepts as it is.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: truthlabs-extension
+          path: extension/
+          if-no-files-found: error

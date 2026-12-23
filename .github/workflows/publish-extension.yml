@@ -1,0 +1,53 @@
+name: Publish extension
+
+# Setup and release steps: docs/publishing.md
+on:
+  push:
+    tags: ["extension-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: chrome-web-store
+    permissions:
+      contents: read
+      id-token: write # Sign in to Google without a stored key
+    env:
+      PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+      EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
+      IDENTITY_PROVIDER: ${{ vars.GOOGLE_IDENTITY_PROVIDER }}
+      SERVICE_ACCOUNT: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+    steps:
+      # Pinned to commits, because this job can ship code to everyone who has the extension.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the settings and the version
+        run: |
+          for name in PUBLISHER_ID EXTENSION_ID IDENTITY_PROVIDER SERVICE_ACCOUNT; do
+            if [[ -z ${!name} ]]; then
+              echo "::error::$name is not set. See docs/publishing.md."
+              exit 1
+            fi
+          done
+          version=$(jq -r .version extension/manifest.json)
+          if [[ $GITHUB_REF_NAME != "extension-v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the manifest says version $version."
+            exit 1
+          fi
+      - run: cd extension && zip -r "$RUNNER_TEMP/extension.zip" .
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        id: google
+        with:
+          workload_identity_provider: ${{ env.IDENTITY_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+      - run: scripts/publish-extension.sh "$RUNNER_TEMP/extension.zip"
+        env:
+          ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
