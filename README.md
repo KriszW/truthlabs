@@ -180,8 +180,9 @@ docker compose exec ollama ollama pull qwen3:8b
 judge better. It should fit in the memory of your graphics card, with a few GB to spare.
 
 **Speed.** Use a GPU if you can. For an NVIDIA card, uncomment `gpus: all` in `compose.yaml`. Without a GPU,
-pick `qwen3:4b` and add `TRUTHLABS_LOCAL_LLM_REASONING=none`. On 4 CPU cores, a claim then took about 40
-seconds. With reasoning on, it takes several times as long.
+pick `qwen3:4b-instruct-2507-q4_K_M`. On 4 CPU cores, a claim then takes one to two minutes. Do not use plain
+`qwen3:4b` for this. That version always reasons at length first, which takes far longer, and with
+reasoning turned off it mixes up its sources.
 
 <details>
 <summary><b>Use Ollama, LM Studio, llama.cpp or vLLM outside Docker</b></summary>
@@ -530,7 +531,7 @@ undone.
 | **Can't reach TruthLabs** | See if it is running with `docker compose ps`, and check the address under **Server** on the sign-in screen. |
 | **Fact-checking is not set up correctly on the server** | The API key is missing or wrong. Fix `ANTHROPIC_API_KEY` in `.env`, then run `docker compose up -d`. With a local model, check that `docker compose exec ollama ollama list` shows it. |
 | **Web search is unavailable right now** | With a local model: public search engines may be turning your server away, often only for a while. See `docker compose logs search`. |
-| **The fact-checker took too long** | The local model is too slow for this machine. Use a smaller one, or set `TRUTHLABS_LOCAL_LLM_REASONING=none`. |
+| **The fact-checker took too long** | The local model is too slow for this machine. Use a smaller one, or one that does not reason first. |
 | **Speech recognition is not set up correctly on the server** | The speech model could not be loaded. The server needs to reach `huggingface.co` and its download servers once. The logs have the details. |
 | **The container restarts during a recording** | It probably ran out of memory. Try `TRUTHLABS_WHISPER_MODEL=base`. |
 | **No certificate** | The domain must point at this server, with ports 80 and 443 open. See `docker compose logs https`. |

@@ -96,7 +96,8 @@ _COMPARE = """\
 - claim_is: suppose the source is right. Is the claim then "true", "false" or "unclear"? It is \
 "false" if both cannot be true, for example because the source gives another place, date, number \
 or person. It is "unclear" if the source does not settle the claim, even if it mentions the same \
-things. Allow for rounding: 29.97 is "about 30"."""
+things: a source that does not mention something does not make it false. \
+Allow for rounding: 29.97 is "about 30"."""
 
 READ_SYSTEM = f"""\
 You read one source for a fact-checker, and compare it with a claim. Use only the source, not your \
