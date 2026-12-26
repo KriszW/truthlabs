@@ -218,6 +218,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m evals.run", description=__doc__.split("\n")[0])
     parser.add_argument("--sample", type=int, metavar="N", help="check only N, spread evenly")
     parser.add_argument("--category", help="check only one category, such as quotes")
+    parser.add_argument("--part", metavar="K/N", help="check only part K of N, to share the work")
     parser.add_argument("--out", type=Path, help="file to save the results in, or to go on with")
     parser.add_argument("--show", type=Path, metavar="FILE", help="show saved results, run nothing")
     parser.add_argument("--compare", type=Path, metavar="FILE", help="compare with saved results")
@@ -235,6 +236,9 @@ def main() -> int:
             s for s in statements if args.category in (None, s["id"].rpartition("-")[0])
         ] or parser.error(f"there is no category {args.category}")
         chosen = sample(chosen, args.sample) if args.sample else chosen
+        if args.part:
+            k, n = map(int, args.part.split("/"))
+            chosen = chosen[k - 1 :: n]
         settings = Settings()
         name = settings.model.replace("/", "_").replace(":", "_")
         out = args.out or RESULTS / f"{datetime.now(UTC):%Y-%m-%d}-{name}-{version()}.jsonl"

@@ -1,4 +1,5 @@
 import json
+import re
 
 import httpx2
 import pytest
@@ -9,7 +10,7 @@ from truthlabs.local import MAX_SOURCES, LocalModel, _Queries
 from truthlabs.main import create_app, make_model
 
 from .conftest import FakeTranscriber, finish
-from .fake_claude import default_extract, default_judge
+from .fake_claude import default_extract, default_judge, note
 
 LOCAL = {
     "local_llm_url": "http://llm.test/v1/",
@@ -64,8 +65,21 @@ class FakeLocal:
                 answer = json.loads(default_extract(as_claude)["content"][0]["text"])
             case "Queries":
                 answer = {"queries": self.queries}
-            case "Judgement":
+            case "Reading":
+                # `judge` answers for all sources at once. Pick this one by its title.
+                prompt = body["messages"][1]["content"]
+                number = int(re.search(r"Page \D*(\d+)", prompt)[1])
+                judged = self.judge(as_claude)
+                if isinstance(judged, int):
+                    answer = judged
+                else:
+                    notes = {n["id"]: n for n in judged["sources"]}
+                    reading = notes.get(number, note(number, "unclear"))
+                    answer = {k: v for k, v in reading.items() if k != "id"}
+            case "Conclusion":
                 answer = self.judge(as_claude)
+                if isinstance(answer, dict):
+                    answer = {k: v for k, v in answer.items() if k != "sources"}
         if isinstance(answer, int):
             return httpx2.Response(answer, json={"error": "scripted"})
         message = {"role": "assistant", "content": self.wrap(json.dumps(answer))}
@@ -115,7 +129,7 @@ async def test_sources_that_are_kept_are_numbered_again(api, auth, local):
     local.judge = lambda _: {
         "verdict": "refuted",
         "explanation": "No [3], and nobody says so [9]. See also [2].",
-        "sources": [{"id": 3, "stance": "contradicts"}, {"id": 1, "stance": "context"}],
+        "sources": [note(3, "false"), note(1, "unclear")],
     }
     [claim] = (await check(api, auth))["claims"]
     assert claim["explanation"] == "No [2], and nobody says so. See also [1]."
@@ -162,6 +176,13 @@ async def test_search_outage_is_an_error_not_a_verdict(api, auth, local, results
     result = await check(api, auth)
     assert result["status"] == "failed"
     assert "Web search is unavailable" in result["error"]
+
+
+async def test_one_refused_search_does_not_waste_the_others(api, auth, local):
+    # The stand-in reports the refusal for every search, but only the second finds nothing.
+    local.results["second search"], local.unresponsive = [], [["duckduckgo", "CAPTCHA"]]
+    [claim] = (await check(api, auth))["claims"]
+    assert claim["sources"][0]["url"] == "https://example.org/1"
 
 
 @pytest.mark.parametrize(("status", "words"), [(404, "not set up correctly"), (500, "unavailable")])

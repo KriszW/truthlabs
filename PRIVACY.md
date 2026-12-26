@@ -67,6 +67,8 @@ it heard in a tab, unless you check it.
 - **Web search** receives search queries about the claims in your text. A query can contain words from
   your text. With Claude, the queries go through Anthropic. Otherwise the server sends them to public
   search engines, which see the server's address, not yours.
+- **The websites that the search finds** may be opened by the server, to read what they say. They see the
+  server's address, not yours, and not what you are checking.
 - **Another AI provider,** if the person who runs the server has set one up in place of Claude or a model
   of their own. Ask them.
 - **The company that hosts the server,** if there is one, stores the server's data.

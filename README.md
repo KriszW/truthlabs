@@ -180,8 +180,9 @@ docker compose exec ollama ollama pull qwen3:8b
 judge better. It should fit in the memory of your graphics card, with a few GB to spare.
 
 **Speed.** Use a GPU if you can. For an NVIDIA card, uncomment `gpus: all` in `compose.yaml`. Without a GPU,
-pick `qwen3:4b` and add `TRUTHLABS_LOCAL_LLM_REASONING=none`. On 4 CPU cores, a claim then took about 40
-seconds. With reasoning on, it takes several times as long.
+pick `qwen3:4b-instruct-2507-q4_K_M`. On GitHub's machines, a claim then takes about
+two minutes, sometimes four. Do not use plain `qwen3:4b` for this. That version always reasons at length
+first, which takes far longer, and with reasoning turned off it mixes up its sources.
 
 <details>
 <summary><b>Use Ollama, LM Studio, llama.cpp or vLLM outside Docker</b></summary>
@@ -252,6 +253,26 @@ Leave out `COMPOSE_PROFILES`, and forward your domain to `127.0.0.1:8000`. The p
 
 </details>
 
+### Closer checks
+
+Normally, the model researches a claim once and then judges it. With `TRUTHLABS_WORKFLOW=full`, a claim
+goes through more hands:
+
+1. A **planner** works out what would settle it.
+2. Two **researchers** search separately, one for evidence that it is true and one for evidence that it is
+   false.
+3. A **judge** decides from the sources they found.
+4. A **reviewer** answers the claim again from the same sources. If they disagree, or if something is
+   missing after one more search, the verdict becomes "unverified".
+
+`TRUTHLABS_WORKFLOW=auto` does this only when the first round leaves doubt: the sources disagree, or fewer
+than two websites back the verdict.
+
+**Both are off by default, because they have not proved useful yet.** With a small local model, the simple
+check got 75 of 78 test statements right and the full workflow 76 of 78, in more than three times the time.
+They have not been measured with Claude. See the [results](docs/verification-plan.md#results), or
+[measure the verdicts](#measure-the-verdicts) yourself.
+
 ### What it costs
 
 With a [local model](#use-a-local-model), a check costs nothing but electricity. With Claude, you pay
@@ -297,6 +318,8 @@ local model.
 | `TRUTHLABS_LOCAL_LLM_KEY` | | Its API key, if it needs one |
 | `TRUTHLABS_LOCAL_LLM_REASONING` | | How long a reasoning model thinks: `none`, `low`, `medium` or `high` |
 | `TRUTHLABS_SEARCH_URL` | | Address of the SearXNG server that a local model searches with |
+| `TRUTHLABS_READ_PAGES` | `false` | With a local model: open the pages that the search finds, instead of relying on its short snippets |
+| `TRUTHLABS_WORKFLOW` | `simple` | How thoroughly a claim is checked: `simple`, `auto` or `full`. See [Closer checks](#closer-checks). |
 | `TRUTHLABS_MAX_CLAIMS` | `8` | Claims per check. The rest are counted and reported. |
 | `TRUTHLABS_MAX_SEARCHES_PER_CLAIM` | `4` | Web searches per claim |
 | `TRUTHLABS_MAX_PARALLEL_CLAIMS` | `6` | Claims checked at the same time, over all users |
@@ -512,7 +535,7 @@ undone.
 | **Can't reach TruthLabs** | See if it is running with `docker compose ps`, and check the address under **Server** on the sign-in screen. |
 | **Fact-checking is not set up correctly on the server** | The API key is missing or wrong. Fix `ANTHROPIC_API_KEY` in `.env`, then run `docker compose up -d`. With a local model, check that `docker compose exec ollama ollama list` shows it. |
 | **Web search is unavailable right now** | With a local model: public search engines may be turning your server away, often only for a while. See `docker compose logs search`. |
-| **The fact-checker took too long** | The local model is too slow for this machine. Use a smaller one, or set `TRUTHLABS_LOCAL_LLM_REASONING=none`. |
+| **The fact-checker took too long** | The local model is too slow for this machine. Use a smaller one, or one that does not reason first. |
 | **Speech recognition is not set up correctly on the server** | The speech model could not be loaded. The server needs to reach `huggingface.co` and its download servers once. The logs have the details. |
 | **The container restarts during a recording** | It probably ran out of memory. Try `TRUTHLABS_WHISPER_MODEL=base`. |
 | **No certificate** | The domain must point at this server, with ports 80 and 443 open. See `docker compose logs https`. |
@@ -534,6 +557,7 @@ backend/truthlabs/    FastAPI server
   factcheck.py        finds and judges claims
   claude.py           Claude and its web search
   local.py            local models and SearXNG
+  pages.py            opens web pages, and only public ones
   transcribe.py       speech recognition
   checks.py           check endpoints and background work
   auth.py             accounts and sessions
@@ -560,6 +584,21 @@ which costs money if you use Claude:
 uv run --env-file .env python scripts/live_check.py
 ```
 
+### Test it end to end
+
+This checks a known fact ("The Eiffel Tower is in Paris") and a known lie ("... in Berlin") the way a
+person does: in the extension, in a real browser. The server must be running with a real model:
+
+```bash
+uv run --group e2e playwright install chromium
+```
+
+```bash
+uv run --group e2e pytest e2e
+```
+
+On GitHub it runs on every push, with a small local model and real web search, so it needs no API key.
+
 ### Measure the verdicts
 
 `backend/evals/statements.jsonl` holds 80 statements with known answers: numbers, dates, quotes, outdated
@@ -583,13 +622,16 @@ an answer). Wrong ones matter most. Failed requests are not counted. Results are
 uv run python -m evals.run --show evals/results/NEW.jsonl --compare evals/results/OLD.jsonl
 ```
 
+To compare settings with a small local model on GitHub's machines, without an API key, list them in
+`backend/evals/variants.json` and push. The report is in the log of the **Measure verdicts** action.
+
 This measures research and judging. It does not test how well claims are picked out of a longer text, or
 speech recognition.
 
 `backend/tests/fake_claude.py` stands in for the Claude API. The file explains how to run the whole
 app against it without a key.
 
-[docs/verification-plan.md](docs/verification-plan.md) is a plan for checking claims more thoroughly with
-several agents.
+[docs/verification-plan.md](docs/verification-plan.md) describes the workflow that checks claims with several
+agents, and what the measurements say about it.
 
 To release the extension on the Chrome Web Store, follow [docs/publishing.md](docs/publishing.md).

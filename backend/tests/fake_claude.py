@@ -51,6 +51,23 @@ def tag(name: str, body: dict) -> str:
     return re.search(rf"<{name}>\n(.*?)\n</{name}>", prompt, re.S)[1]
 
 
+def note(source: int, claim_is: str) -> dict:
+    return {"id": source, "says": "Something", "claim_is": claim_is}
+
+
+def default_plan(body: dict) -> dict:
+    return json_message(
+        {"settles": "A date", "supporting": ["for it"], "contradicting": ["against it"]}
+    )
+
+
+def default_review(body: dict) -> dict:
+    # Agrees with the verdict of `default_judge`.
+    verdict = json.loads(default_judge(body)["content"][0]["text"])["verdict"]
+    answer = {"supported": "true", "refuted": "false", "mixed": "partly"}[verdict]
+    return json_message({"finding": "As the sources say.", "claim_is": answer, "question": ""})
+
+
 def default_extract(body: dict) -> dict:
     sentences = re.findall(r"[^.!?\s][^.!?]*[.!?]", tag("text", body))
     claims = [{"text": s, "quote": s} for s in sentences]
@@ -72,18 +89,18 @@ def default_research(body: dict) -> dict:
 
 def default_judge(body: dict) -> dict:
     claim = tag("claim", body)
-    verdict, stance = "supported", "supports"
+    verdict, claim_is = "supported", "true"
     if "moon" in claim.lower():
-        verdict, stance = "refuted", "contradicts"
+        verdict, claim_is = "refuted", "false"
     elif "coffee" in claim.lower():
-        verdict, stance = "mixed", "contradicts"
+        verdict, claim_is = "mixed", "false"
     elif "secret" in claim.lower():
-        verdict, stance = "unverified", "context"
+        verdict, claim_is = "unverified", "unclear"
     return json_message(
         {
             "verdict": verdict,
             "explanation": "The best available source addresses this directly [1].",
-            "sources": [{"id": 1, "stance": stance}, {"id": 2, "stance": "context"}],
+            "sources": [note(1, claim_is), note(2, "unclear")],
         }
     )
 
@@ -111,7 +128,7 @@ def _events(reply: dict):
 
 
 class FakeClaude:
-    """Replace `extract`, `research` or `judge` to script a reply.
+    """Replace `extract`, `research`, `judge`, `plan` or `review` to script a reply.
 
     Each takes the request body. It returns a message, or an int to fail with that HTTP status.
     """
@@ -120,6 +137,8 @@ class FakeClaude:
         self.extract = default_extract
         self.research = default_research
         self.judge = default_judge
+        self.plan = default_plan
+        self.review = default_review
         self.requests: list[dict] = []
         self.app = FastAPI()
         self.app.post("/v1/messages")(self._messages)
@@ -131,6 +150,10 @@ class FakeClaude:
             reply = self.research(body)
         elif body["system"].startswith("You pick out"):
             reply = self.extract(body)
+        elif body["system"].startswith("You plan"):
+            reply = self.plan(body)
+        elif body["system"].startswith("Someone checked"):
+            reply = self.review(body)
         else:
             reply = self.judge(body)
         if isinstance(reply, int):

@@ -38,6 +38,8 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class ClaudeModel:
+    reads_one_by_one = False
+
     def __init__(self, settings: Settings, client: anthropic.AsyncAnthropic | None = None):
         self.usage = Counter()
         self._settings = settings
@@ -45,8 +47,12 @@ class ClaudeModel:
         if not (self._client.api_key or self._client.auth_token or self._client.credentials):
             log.warning("No Claude credentials found. Set ANTHROPIC_API_KEY, or checks will fail.")
 
-    async def research(self, prompt: str) -> tuple[str, list[Source]]:
+    async def research(
+        self, claim: str, prompt: str, *, queries: list[str], searches: int
+    ) -> tuple[str, list[Source]]:
         """Search with Claude's web search tool, which attaches a citation to each statement."""
+        if queries:
+            prompt += "\n\nSearches to start with:\n" + "\n".join(f"- {q}" for q in queries)
         messages: list = [{"role": "user", "content": prompt}]
         content = []
         for _ in range(MAX_RESUMES + 1):
@@ -60,7 +66,7 @@ class ClaudeModel:
                         {
                             "type": "web_search_20260318",
                             "name": "web_search",
-                            "max_uses": self._settings.max_searches_per_claim,
+                            "max_uses": searches,
                             # Search directly rather than from code, so that every result reaches
                             # the model as a citable source.
                             "allowed_callers": ["direct"],
