@@ -178,6 +178,13 @@ async def test_search_outage_is_an_error_not_a_verdict(api, auth, local, results
     assert "Web search is unavailable" in result["error"]
 
 
+async def test_one_refused_search_does_not_waste_the_others(api, auth, local):
+    # The stand-in reports the refusal for every search, but only the second finds nothing.
+    local.results["second search"], local.unresponsive = [], [["duckduckgo", "CAPTCHA"]]
+    [claim] = (await check(api, auth))["claims"]
+    assert claim["sources"][0]["url"] == "https://example.org/1"
+
+
 @pytest.mark.parametrize(("status", "words"), [(404, "not set up correctly"), (500, "unavailable")])
 async def test_model_server_errors_are_explained(api, auth, local, status, words):
     local.judge = lambda _: status

@@ -136,7 +136,13 @@ class LocalModel:
                 QUERIES_SYSTEM, f"Write up to {searches} searches.\n\n{prompt}", _Queries
             )
             queries = found.queries[:searches]
-        results = await asyncio.gather(*(self._search(q) for q in queries))
+        answers = await asyncio.gather(*map(self._search, queries), return_exceptions=True)
+        results = [a for a in answers if not isinstance(a, BaseException)]
+        # Search engines sometimes refuse one search and answer the next. Go on with what was found.
+        if not any(results):
+            for answer in answers:
+                if isinstance(answer, BaseException):
+                    raise answer
 
         sources: dict[str, Source] = {}
         # The best result of every search first, then the second best, and so on.
