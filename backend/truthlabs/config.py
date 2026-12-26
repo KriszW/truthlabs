@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -27,8 +29,14 @@ class Settings(BaseSettings):
     local_llm_reasoning: str = ""
     # The SearXNG server that a local model searches with. Claude has its own search.
     search_url: str = ""
+    # Open the pages that the search finds, instead of relying on its short snippets.
+    read_pages: bool = False
     max_claims: int = Field(8, ge=1)
     max_searches_per_claim: int = Field(4, ge=1)
+    # How thoroughly a claim is checked. `simple`: one round of research, then a judge. `full`: a
+    # planner, two researchers on opposite sides, a judge and a reviewer. `auto`: simple first, and
+    # full if the sources disagree or are too few.
+    workflow: Literal["simple", "auto", "full"] = "simple"
     # Claims researched at the same time, across all users.
     max_parallel_claims: int = Field(6, ge=1)
     max_text_chars: int = Field(20_000, ge=1)

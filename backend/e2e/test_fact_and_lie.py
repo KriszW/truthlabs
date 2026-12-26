@@ -40,14 +40,14 @@ def panel(tmp_path_factory):
 
 
 @pytest.mark.parametrize(
-    ("statement", "verdict", "stance"),
+    ("statement", "verdict", "stance", "opposite"),
     [
-        ("The Eiffel Tower is in Paris.", "Supported", "Supports the claim"),
-        ("The Eiffel Tower is in Berlin.", "Refuted", "Contradicts the claim"),
+        ("The Eiffel Tower is in Paris.", "Supported", "Supports", "Contradicts"),
+        ("The Eiffel Tower is in Berlin.", "Refuted", "Contradicts", "Supports"),
     ],
     ids=["fact", "lie"],
 )
-def test_verdict(panel: Page, request, statement: str, verdict: str, stance: str):
+def test_verdict(panel: Page, request, statement: str, verdict: str, stance: str, opposite: str):
     panel.get_by_label("Text to fact-check").fill(statement)
     panel.get_by_role("button", name="Fact-check", exact=True).click()
     # The result of the check before this one must be gone first.
@@ -63,6 +63,9 @@ def test_verdict(panel: Page, request, statement: str, verdict: str, stance: str
     [claim] = panel.locator("#claims > li").all()
     expect(claim.locator(".verdict")).to_have_text(verdict)
     # The verdict rests on at least one real page that takes the same side.
-    backing = claim.locator(".sources > li", has_text=stance)
+    sources = claim.locator(".sources > li")
+    backing = sources.filter(has=panel.get_by_text(f"{stance} the claim"))
     assert backing.count() >= 1
     assert backing.first.get_by_role("link").get_attribute("href").startswith("http")
+    # No page about the real tower may be read as speaking for the wrong city.
+    expect(sources.filter(has=panel.get_by_text(f"{opposite} the claim"))).to_have_count(0)

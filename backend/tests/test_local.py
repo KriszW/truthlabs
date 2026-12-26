@@ -9,7 +9,7 @@ from truthlabs.local import MAX_SOURCES, LocalModel, _Queries
 from truthlabs.main import create_app, make_model
 
 from .conftest import FakeTranscriber, finish
-from .fake_claude import default_extract, default_judge
+from .fake_claude import default_extract, default_judge, note
 
 LOCAL = {
     "local_llm_url": "http://llm.test/v1/",
@@ -115,7 +115,7 @@ async def test_sources_that_are_kept_are_numbered_again(api, auth, local):
     local.judge = lambda _: {
         "verdict": "refuted",
         "explanation": "No [3], and nobody says so [9]. See also [2].",
-        "sources": [{"id": 3, "stance": "contradicts"}, {"id": 1, "stance": "context"}],
+        "sources": [note(3, "false"), note(1, "unclear")],
     }
     [claim] = (await check(api, auth))["claims"]
     assert claim["explanation"] == "No [2], and nobody says so. See also [1]."

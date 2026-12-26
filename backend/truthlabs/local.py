@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .config import Settings
 from .errors import ServiceError
+from .pages import PageReader
 from .schemas import Source
 
 log = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ SEARCH_TIMEOUT = 30
 # Small models lose track in long prompts.
 MAX_SOURCES = 8
 MAX_QUOTE_CHARS = 600
+MAX_PAGES = 5
 
 QUERIES_SYSTEM = """\
 You write web searches that help a fact-checker find out whether a claim is true.
@@ -57,11 +59,13 @@ class LocalModel:
             timeout=httpx2.Timeout(MODEL_TIMEOUT, connect=10),
             transport=transport,
         )
+        self._pages = PageReader()
         self._search_engine = httpx2.AsyncClient(timeout=SEARCH_TIMEOUT, transport=transport)
 
     async def close(self) -> None:
         await self._llm.aclose()
         await self._search_engine.aclose()
+        await self._pages.close()
 
     async def ask(self, system: str, prompt: str, schema: type[T]) -> T:
         body = {
@@ -121,13 +125,16 @@ class LocalModel:
                 "The server could not reach the fact-checker. Try again in a few minutes."
             ) from exc
 
-    async def research(self, prompt: str) -> tuple[str, list[Source]]:
+    async def research(
+        self, claim: str, prompt: str, *, queries: list[str], searches: int
+    ) -> tuple[str, list[Source]]:
         """Search in fixed steps. Small models are unreliable at deciding when to use a tool."""
-        limit = self._settings.max_searches_per_claim
-        found = await self.ask(
-            QUERIES_SYSTEM, f"Write up to {limit} searches.\n\n{prompt}", _Queries
-        )
-        results = await asyncio.gather(*(self._search(q) for q in found.queries[:limit]))
+        if not queries:
+            found = await self.ask(
+                QUERIES_SYSTEM, f"Write up to {searches} searches.\n\n{prompt}", _Queries
+            )
+            queries = found.queries[:searches]
+        results = await asyncio.gather(*(self._search(q) for q in queries))
 
         sources: dict[str, Source] = {}
         # The best result of every search first, then the second best, and so on.
@@ -145,7 +152,15 @@ class LocalModel:
                 title=result.get("title") or url,
                 quotes=[quote[:MAX_QUOTE_CHARS]],
             )
+        if self._settings.read_pages:
+            await self._read(list(sources.values())[:MAX_PAGES], f"{claim} {' '.join(queries)}")
         return "", list(sources.values())
+
+    async def _read(self, sources: list[Source], about: str) -> None:
+        """Replace snippets by passages from the pages themselves, where those can be read."""
+        found = await asyncio.gather(*(self._pages.passages(s.url, about) for s in sources))
+        for source, passages in zip(sources, found, strict=True):
+            source.quotes = passages or source.quotes
 
     async def _search(self, query: str) -> list[dict]:
         self.usage["searches"] += 1

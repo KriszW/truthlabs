@@ -6,7 +6,7 @@ from sqlalchemy import update
 from truthlabs.db import Check
 
 from .conftest import finish, make_wav, sign_up
-from .fake_claude import citation, cited, json_message, message
+from .fake_claude import citation, cited, json_message, message, note
 
 
 async def post_text(api, auth, text="Water boils at 100 C at sea level."):
@@ -59,7 +59,7 @@ async def test_verdict_without_backing_source_is_downgraded(api, auth, claude):
         {
             "verdict": "supported",
             "explanation": "True [1], says a page nobody found [7].",
-            "sources": [{"id": 1, "stance": "context"}, {"id": 7, "stance": "supports"}],
+            "sources": [note(1, "unclear"), note(7, "true")],
         }
     )
     [claim] = (await finish(api, auth, await post_text(api, auth)))["claims"]
