@@ -180,9 +180,9 @@ docker compose exec ollama ollama pull qwen3:8b
 judge better. It should fit in the memory of your graphics card, with a few GB to spare.
 
 **Speed.** Use a GPU if you can. For an NVIDIA card, uncomment `gpus: all` in `compose.yaml`. Without a GPU,
-pick `qwen3:4b-instruct-2507-q4_K_M`. On 4 CPU cores, a claim then takes one to two minutes. Do not use plain
-`qwen3:4b` for this. That version always reasons at length first, which takes far longer, and with
-reasoning turned off it mixes up its sources.
+pick `qwen3:4b-instruct-2507-q4_K_M`. On GitHub's machines, a claim then takes about
+two minutes, sometimes four. Do not use plain `qwen3:4b` for this. That version always reasons at length
+first, which takes far longer, and with reasoning turned off it mixes up its sources.
 
 <details>
 <summary><b>Use Ollama, LM Studio, llama.cpp or vLLM outside Docker</b></summary>
@@ -266,8 +266,12 @@ goes through more hands:
    missing after one more search, the verdict becomes "unverified".
 
 `TRUTHLABS_WORKFLOW=auto` does this only when the first round leaves doubt: the sources disagree, or fewer
-than two websites back the verdict. Closer checks take several times as many requests, so they are slower
-and cost more. This is new. [Measure the verdicts](#measure-the-verdicts) before you rely on it.
+than two websites back the verdict.
+
+**Both are off by default, because they have not proved useful yet.** With a small local model, the simple
+check got 75 of 78 test statements right and the full workflow 76 of 78, in more than three times the time.
+They have not been measured with Claude. See the [results](docs/verification-plan.md#results), or
+[measure the verdicts](#measure-the-verdicts) yourself.
 
 ### What it costs
 
@@ -627,7 +631,7 @@ speech recognition.
 `backend/tests/fake_claude.py` stands in for the Claude API. The file explains how to run the whole
 app against it without a key.
 
-[docs/verification-plan.md](docs/verification-plan.md) is a plan for checking claims more thoroughly with
-several agents.
+[docs/verification-plan.md](docs/verification-plan.md) describes the workflow that checks claims with several
+agents, and what the measurements say about it.
 
 To release the extension on the Chrome Web Store, follow [docs/publishing.md](docs/publishing.md).

@@ -1,11 +1,35 @@
 # Plan: an agent workflow that verifies claims
 
-Status: the test set of phase 1 is ready. It has not been run with a real model yet, and nothing else here
-is built.
+Status: built, measured with a small local model, and switched off by default, because it was no more
+accurate than the simple check. It has not been measured with Claude. See [Results](#results).
+
+## Results
+
+The 80 statements in `backend/evals`, checked by `qwen3:4b-instruct-2507-q4_K_M` with real web searches on
+GitHub's machines (no GPU), on 26 December 2026:
+
+| | Setting | Checked | Right | Wrong | Seconds per statement (median) |
+|---|---|---|---|---|---|
+| **Simple** | default | 78 | 75 (96%) | 3 (4%) | 103 |
+| **Simple, reading pages** | `TRUTHLABS_READ_PAGES=true` | 79 | 77 (97%) | 2 (3%) | 147 |
+| **Quick path** | also `TRUTHLABS_WORKFLOW=auto` | 57 | 55 (96%) | 2 (4%) | 227 |
+| **Full workflow** | also `TRUTHLABS_WORKFLOW=full` | 78 | 76 (97%) | 2 (3%) | 345 |
+
+No version left a statement unsure that has an answer. Statements are missing where the search engines
+refused to answer, which hit the quick path hardest.
+
+- **The differences are too small to mean anything.** They are one statement either way, and each version fixed some mistakes
+  and made new ones. The full workflow took more than three times as long as the simple check.
+- **The test set is too easy to tell them apart.** With 3 mistakes in the simple check, there is almost
+  nothing left to improve. Deciding between versions needs harder statements, or many repeats.
+- **What still goes wrong:** true statements marked down over a detail (the Burj Khalifa is 828 or 829.8
+  metres tall, depending on the source), and "no source mentions it" taken as proof that it is false.
+
+To repeat this, run the "Measure verdicts" workflow on GitHub.
 
 ## Why
 
-Today each claim gets one round of research and one judge. Code makes sure that a verdict has a source
+By default, each claim gets one round of research and one judge. Code makes sure that a verdict has a source
 behind it, but three things go unchecked:
 
 - **One-sided research.** A single researcher picks all the searches. Evidence it does not think of is
@@ -64,15 +88,16 @@ The steps, prompts and rules are otherwise the same. They fit the existing `Mode
 
 ## What it costs
 
-Counted per claim, not measured:
+Counted per claim:
 
-| | Today | Full workflow | With the extra round |
+| | Simple | Full workflow | With the extra round |
 |---|---|---|---|
 | Model requests | 2 | 6 | up to 11 |
 | Searches, at most | 4 | 4, two per researcher | 6 |
 
 With Claude, searches would cost at most $0.48 for a check with 8 claims, up from $0.32. Tokens come on
-top, and will grow more than that. With a local model the price is time.
+top, and grow more than that: 2.6 times in the measurement above, with a local model. There the price is
+time.
 
 Most claims should not need all of it. **Quick path:** one researcher, then the judge. A claim moves to
 the full workflow only if its sources disagree, if it has fewer than two independent sources, or if the
@@ -80,7 +105,8 @@ quick verdict is "mixed".
 
 ## Build order
 
-Each phase is useful by itself, and stays only if the numbers from phase 1 say that it helps.
+All five phases are built. None of them has met the bar at the end of this section yet, so phases 2 to 5
+are off by default.
 
 1. **Measure.** Run the 80 statements in `backend/evals`, and record the result as the starting point.
    They report wrong verdicts, unsure ones, time and cost. The README explains how to run them.
@@ -99,6 +125,6 @@ versions several times before you decide.
 
 | Question | Suggestion |
 |---|---|
-| Quick path or full workflow by default? | Quick path, with a setting to always run all of it |
+| Quick path or full workflow by default? | Neither, until a measurement shows that it helps. Measure with Claude next. |
 | How much may a check cost? | Keep the limit of 8 claims. Decide on a budget after phase 1 has measured the real cost. |
 | Should people see the reviewer's objections? | Yes, in one line when it lowered the verdict |
