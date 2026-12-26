@@ -1,5 +1,5 @@
 {
-  "judge": {},
+  "simple": {},
   "pages": { "TRUTHLABS_READ_PAGES": "true" },
   "auto": { "TRUTHLABS_READ_PAGES": "true", "TRUTHLABS_WORKFLOW": "auto" },
   "full": { "TRUTHLABS_READ_PAGES": "true", "TRUTHLABS_WORKFLOW": "full" }

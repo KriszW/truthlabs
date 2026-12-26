@@ -1,4 +1,5 @@
 import json
+import re
 
 import httpx2
 import pytest
@@ -64,8 +65,21 @@ class FakeLocal:
                 answer = json.loads(default_extract(as_claude)["content"][0]["text"])
             case "Queries":
                 answer = {"queries": self.queries}
-            case "Judgement":
+            case "Reading":
+                # `judge` answers for all sources at once. Pick this one by its title.
+                prompt = body["messages"][1]["content"]
+                number = int(re.search(r"Page \D*(\d+)", prompt)[1])
+                judged = self.judge(as_claude)
+                if isinstance(judged, int):
+                    answer = judged
+                else:
+                    notes = {n["id"]: n for n in judged["sources"]}
+                    reading = notes.get(number, note(number, "unclear"))
+                    answer = {k: v for k, v in reading.items() if k != "id"}
+            case "Conclusion":
                 answer = self.judge(as_claude)
+                if isinstance(answer, dict):
+                    answer = {k: v for k, v in answer.items() if k != "sources"}
         if isinstance(answer, int):
             return httpx2.Response(answer, json={"error": "scripted"})
         message = {"role": "assistant", "content": self.wrap(json.dumps(answer))}

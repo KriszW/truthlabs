@@ -1,6 +1,6 @@
 import pytest
 
-from truthlabs.factcheck import _agree, _Case, _Judgement
+from truthlabs.factcheck import FactChecker, _agree, _Case, _Judgement
 from truthlabs.schemas import Claim, Source
 
 from .conftest import finish
@@ -178,3 +178,35 @@ def test_copies_of_one_text_count_once():
     c.add("New [1].", [Source(id=1, url="https://a.x", title="A", quotes=["It is so.", "More."])])
     assert [(s.url, s.quotes) for s in c.sources] == [("https://a.x", ["It is so.", "More."])]
     assert "Again [1]." in c.for_judge() and "New [1]." in c.for_judge()
+
+
+async def test_small_models_read_one_source_at_a_time(settings):
+    class Small:
+        reads_one_by_one = True
+
+        def __init__(self):
+            self.read = []
+
+        async def research(self, claim, prompt, *, queries, searches):
+            pages = [Source(id=n, url=f"https://{n}.x", title=f"P{n}", quotes=["Q"]) for n in (1,)]
+            more = Source(id=2, url="https://2.x", title="P2", quotes=["Other"])
+            return "", [*pages, more]
+
+        async def ask(self, system, prompt, schema):
+            if schema.__name__ == "_Reading":
+                self.read.append(prompt)
+                return schema(says="", claim_is="true" if "P2" in prompt else "unclear")
+            assert "[1] P1" in prompt and "true" not in prompt  # Not told what was read
+            return schema(explanation="Yes [2].", verdict="supported")
+
+    settings.workflow = "simple"
+    model, claim = Small(), Claim(text="X", quote=None)
+
+    async def ignore():
+        pass
+
+    await FactChecker(model, settings).verify_all([claim], "X", ignore)
+    assert len(model.read) == 2
+    assert not any("P1" in prompt and "P2" in prompt for prompt in model.read)
+    assert (claim.verdict, claim.explanation) == ("supported", "Yes [1].")
+    assert [(s.title, s.stance) for s in claim.sources] == [("P2", "supports")]

@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 MODEL_TIMEOUT = 900
 SEARCH_TIMEOUT = 30
 # Small models lose track in long prompts.
-MAX_SOURCES = 8
+MAX_SOURCES = 6
 MAX_QUOTE_CHARS = 600
 MAX_PAGES = 5
 
@@ -50,6 +50,8 @@ class _Queries(BaseModel):
 
 
 class LocalModel:
+    reads_one_by_one = True
+
     def __init__(self, settings: Settings, transport: httpx2.AsyncBaseTransport | None = None):
         self.usage = Counter()
         self._settings = settings

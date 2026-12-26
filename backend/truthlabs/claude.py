@@ -38,6 +38,8 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class ClaudeModel:
+    reads_one_by_one = False
+
     def __init__(self, settings: Settings, client: anthropic.AsyncAnthropic | None = None):
         self.usage = Counter()
         self._settings = settings
